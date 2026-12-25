@@ -17,4 +17,4 @@ i položaj punionice (OpenStreetMap Nominatim, šalje naziv punionice i državu)
 
 Settings → General → Change visibility → Public, zatim Settings → Pages → Branch: `main`, mapa `/ (root)` → Save.
 
-Neslužbena aplikacija, nije povezana s Teslom. Karta: © OpenStreetMap, Leaflet. PDF.js i JSZip su u mapi `vendor` sa svojim licencama.
+Neslužbena aplikacija, nije povezana s Teslom. Karta: © OpenStreetMap, Leaflet. Granice država: Natural Earth (world-atlas). PDF.js i JSZip su u mapi `vendor` sa svojim licencama.
