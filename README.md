@@ -1,0 +1,20 @@
+# Punjenja
+
+Aplikacija za mobitel i računalo: trošak, energija i karta Supercharger punjenja.
+
+- pregled po godinama, mjesecima, državama i punionicama
+- karta punionica
+- uvoz Teslinih računa (ZIP ili PDF) i datoteke JSON, ručni unos i ispravci
+- izvoz u JSON (sigurnosna kopija) i CSV (Excel)
+
+## Privatnost
+
+U repozitoriju nema osobnih podataka. Punjenja se spremaju samo u preglednik uređaja.
+Za nove račune aplikacija po potrebi dohvaća tečaj (frankfurter.dev, šalje datum i valutu)
+i položaj punionice (OpenStreetMap Nominatim, šalje naziv punionice i državu).
+
+## Objava
+
+Settings → General → Change visibility → Public, zatim Settings → Pages → Branch: `main`, mapa `/ (root)` → Save.
+
+Neslužbena aplikacija, nije povezana s Teslom. Karta: © OpenStreetMap, Leaflet. PDF.js i JSZip su u mapi `vendor` sa svojim licencama.

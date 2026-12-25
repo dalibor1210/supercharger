@@ -1,0 +1,5 @@
+# Osobni podaci ne idu u repozitorij
+*.json
+!manifest.json
+*.pdf
+*.zip

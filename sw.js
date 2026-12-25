@@ -1,0 +1,26 @@
+// Prvo mreža, a bez mreže spremljena kopija. Briše samo vlastite stare kopije,
+// jer na istoj github.io adresi žive i druge aplikacije.
+const PREFIX = 'punjenja-';
+const CACHE = PREFIX + 'v1';
+const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'parser.js', 'manifest.json', 'icon-192.png'];
+self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys()
+  .then(k => Promise.all(k.filter(n => n.startsWith(PREFIX) && n !== CACHE).map(n => caches.delete(n))))
+  .then(() => self.clients.claim())));
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  const own = u.origin === location.origin;
+  if (e.request.method !== 'GET' || !(own || u.hostname === 'unpkg.com')) return;
+  e.respondWith((async () => {
+    const c = await caches.open(CACHE);
+    try {
+      const r = await fetch(e.request);
+      if (r.ok) c.put(e.request, r.clone());
+      return r;
+    } catch (err) {
+      const hit = await c.match(e.request, { ignoreSearch: true });
+      if (hit) return hit;
+      throw err;
+    }
+  })());
+});

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10171c">
+<meta name="robots" content="noindex">
+<title>Punjenja – statistika i karta</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Punjenja</h1>
+  <div class="filters" id="filters">
+    <select id="fYear" aria-label="Godina"></select>
+    <select id="fCountry" aria-label="Država"></select>
+  </div>
+</header>
+<main>
+  <section id="empty" class="empty" hidden>
+    <h2>Učitaj svoja punjenja</h2>
+    <p>Odaberi datoteku s podacima (JSON) ili Tesline račune (ZIP ili PDF). Podaci ostaju spremljeni samo u ovom pregledniku.</p>
+    <button class="primary" data-act="import">Odaberi datoteke</button>
+    <button data-act="add">Upiši ručno</button>
+  </section>
+
+  <section id="v-stats" class="view"></section>
+  <section id="v-map" class="view" hidden><div id="map"></div><p id="mapNote" class="note"></p></section>
+  <section id="v-list" class="view" hidden></section>
+  <section id="v-data" class="view" hidden>
+    <h2>Dodaj podatke</h2>
+    <p class="note">Računi iz Tesla aplikacije (ZIP ili PDF) i datoteke JSON. Račun koji već postoji ne broji se dvaput.</p>
+    <div class="stack">
+      <button class="primary" data-act="import">Uvezi datoteke</button>
+      <button data-act="add">Upiši punjenje ručno</button>
+    </div>
+    <div id="importResult" aria-live="polite"></div>
+    <h2>Sigurnosna kopija</h2>
+    <p class="note">Podaci su samo na ovom uređaju. Ako obrišeš podatke preglednika, nestaju i oni, zato povremeno spremi kopiju.</p>
+    <div class="stack">
+      <button data-act="json">Spremi kopiju (JSON)</button>
+      <button data-act="csv">Izvezi za Excel (CSV)</button>
+      <button class="danger" data-act="wipe">Obriši sve s uređaja</button>
+    </div>
+  </section>
+</main>
+<nav aria-label="Prikaz">
+  <button data-view="stats" aria-current="page">Pregled</button>
+  <button data-view="map">Karta</button>
+  <button data-view="list">Punjenja</button>
+  <button data-view="data">Podaci</button>
+</nav>
+<input type="file" id="file" multiple accept=".json,.zip,.pdf,application/json,application/zip,application/pdf" hidden>
+<dialog id="edit"><form method="dialog" id="editForm">
+  <h2 id="editTitle"></h2><p id="editInfo" class="note"></p>
+  <label>Datum<input name="date" type="date"></label>
+  <label>Punionica<input name="station" required list="stations"><datalist id="stations"></datalist></label>
+  <label>Država<select name="country_code"></select></label>
+  <div class="two"><label>Energija (kWh)<input name="kwh" type="text" inputmode="decimal"></label>
+  <label>Iznos (€)<input name="eur" type="text" inputmode="decimal" required></label></div>
+  <p id="editErr" class="err" role="alert"></p>
+  <div class="row"><button type="button" class="danger" id="editDel">Obriši</button><span></span>
+  <button type="button" id="editCancel">Odustani</button><button type="submit" class="primary">Spremi</button></div>
+</form></dialog>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
