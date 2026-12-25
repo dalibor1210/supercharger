@@ -10,7 +10,7 @@ const cname = r => COUNTRIES[r.country_code] || r.country_code || 'Nepoznato';
 // Datum može biti potpun (2026-04-07) ili samo mjesec (2026-11).
 const fdate = d => { const [y, m, x] = (d || '').split('-'); return x ? `${+x}. ${+m}. ${y}.` : m ? `${MON[m - 1]} ${y}.` : 'bez datuma'; };
 
-let records = [], map, layer, editing = null, saveOk = true;
+let records = [], map, layer, touched = false, busy = false, editing = null, saveOk = true;
 try { records = (JSON.parse(localStorage.getItem(KEY)) || []).map(clean).filter(Boolean); } catch { records = []; }
 
 function clean(r) {
@@ -62,11 +62,13 @@ function renderMap(rs) {
     const maps = {
       'Standardna': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: osm }),
       'Satelitska': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, attribution: 'Tiles &copy; Esri, Maxar, Earthstar Geographics' }),
-      'Tamna': L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19, subdomains: 'abcd', attribution: osm + ' &copy; CARTO' })
+// Ista OSM karta, zatamnjena u pregledniku: ne treba ključ ni drugi poslužitelj.
+      'Tamna': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: osm, className: 'dark-tiles' })
     };
     let chosen; try { chosen = localStorage.getItem(MAPKEY); } catch { /* nije bitno */ }
     (Object.hasOwn(maps, chosen) ? maps[chosen] : maps['Standardna']).addTo(map);
     L.control.layers(maps, null, { collapsed: false }).addTo(map);
+    map.on('dragstart', () => { touched = true; });
     map.on('baselayerchange', e => { try { localStorage.setItem(MAPKEY, e.name); } catch { /* nije bitno */ } });
     layer = L.layerGroup().addTo(map);
   }
@@ -79,8 +81,8 @@ function renderMap(rs) {
     L.circleMarker([c.lat, c.lon], { radius: Math.min(18, 6 + t.n * 1.4), color: '#e31937', fillColor: '#e31937', fillOpacity: .65 })
       .bindPopup(`<b>${esc(c.station)}</b>, ${esc(cname(c))}<br>${t.n}× · ${kwh(t.kwh)}<br>${eur(t.eur)}`).addTo(layer);
   }
-  if (pts.length) map.fitBounds(pts, { padding: [30, 30], maxZoom: 11 });
-  $('#mapNote').textContent = (none ? `Bez položaja na karti: ${none}.` : '');
+  if (pts.length && !touched) map.fitBounds(pts, { padding: [30, 30], maxZoom: 11 });
+  $('#mapNote').textContent = (none ? (busy ? `Tražim položaje punjača, preostalo: ${none}` : `Bez položaja na karti: ${none}.`) : '');
 }
 
 function render() {
@@ -126,28 +128,53 @@ async function importFiles(files) {
   for (const n of found) {
     const o = by.get(n.invoice);
     if (!o) { by.set(n.invoice, n); added++; }
-    else if (o.date.length < 10 && n.date.length === 10) { o.date = n.date; fixed++; } else same++;
+    else {
+      let f = false;
+      if (o.date.length < 10 && n.date.length === 10) { o.date = n.date; f = true; }
+      if (o.lat === null && n.lat !== null) { o.lat = n.lat; o.lon = n.lon; f = true; }
+      if (o.eur === null && n.eur !== null) { o.eur = n.eur; f = true; }
+      f ? fixed++ : same++;
+    }
   }
   records = [...by.values()];
   for (const r of records) if (r.lat === null) { const k = records.find(x => x.lat !== null && x.station === r.station && x.country_code === r.country_code); if (k) { r.lat = k.lat; r.lon = k.lon; } }
   save();
-  const done = () => { out.innerHTML = `<p><b>Dodano: ${added}.</b>${fixed ? ` Dopunjen datum: ${fixed}.` : ''}${same ? ` Već postoji: ${same}.` : ''}</p>${saveOk ? '' : '<p class="err">Preglednik nije dopustio spremanje. Izvezi kopiju prije zatvaranja.</p>'}${errors.length ? `<p class="err">Nije uvezeno: ${errors.length}</p><ul>${errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}`; };
+  const done = () => { out.innerHTML = `<p><b>Dodano: ${added}.</b>${fixed ? ` Dopunjeno: ${fixed}.` : ''}${same ? ` Već postoji: ${same}.` : ''}</p>${saveOk ? '' : '<p class="err">Preglednik nije dopustio spremanje. Izvezi kopiju prije zatvaranja.</p>'}${errors.length ? `<p class="err">Nije uvezeno: ${errors.length}</p><ul>${errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}`; };
   done(); render(); await enrich(); done(); render();
 }
 
 // Dopuna za nove račune: tečaj ECB-a i položaj punionice (šalje se samo naziv i pošta punionice).
+// Tečaj ECB-a iz prosinca 2026., ako dohvat ne uspije.
+const RATES = { CZK: 24.493, PLN: 4.4447 };
 async function enrich() {
-  const get = async u => { const r = await fetch(u); if (!r.ok) throw 0; return r.json(); };
-  for (const r of records.filter(r => r.eur === null && r.date.length === 10)) try {
-    const rate = (await get(`https://api.frankfurter.dev/v1/${r.date}?base=EUR&symbols=${encodeURIComponent(r.currency)}`)).rates[r.currency];
-    if (rate > 0) r.eur = Math.round(r.amount / rate * 100) / 100;
-  } catch { /* iznos se može upisati ručno */ }
-  for (const g of group(records.filter(r => r.lat === null && r.station !== 'Nepoznata stanica'), r => r.station + '|' + r.country_code).values()) try {
-    const h = await get('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=' + g[0].country_code.toLowerCase() + '&q=' + encodeURIComponent(g[0].station));
-    if (h[0]) for (const r of g) { r.lat = +(+h[0].lat).toFixed(3); r.lon = +(+h[0].lon).toFixed(3); }
-    await new Promise(ok => setTimeout(ok, 1100));
-  } catch { /* ostaje bez položaja */ }
-  save();
+  if (busy) return;
+  busy = true;
+  const get = async u => { const r = await fetch(u, { signal: AbortSignal.timeout(10000) }); if (!r.ok) throw 0; return r.json(); };
+  const find = async (q, cc) => (await get('https://nominatim.openstreetmap.org/search?format=json&limit=1' + (cc ? '&countrycodes=' + cc.toLowerCase() : '') + '&q=' + encodeURIComponent(q)))[0];
+  const pause = () => new Promise(ok => setTimeout(ok, 1100));
+  try {
+    const fx = records.filter(r => r.eur === null && r.date.length === 10);
+    for (const r of fx) {
+      let rate;
+      try { rate = (await get(`https://api.frankfurter.dev/v1/${r.date}?base=EUR&symbols=${encodeURIComponent(r.currency)}`)).rates[r.currency]; } catch { /* slijedi pričuva */ }
+      if (!(rate > 0) && r.date.startsWith('2026-12')) rate = RATES[r.currency];
+      if (rate > 0) r.eur = Math.round(r.amount / rate * 100) / 100;
+    }
+    if (fx.length) { save(); render(); }
+    const todo = records.filter(r => r.lat === null && r.station !== 'Nepoznata stanica');
+    let failed = 0;
+    for (const g of group(todo, r => r.station + '|' + r.country_code).values()) {
+      try {
+        let h = await find(g[0].station, g[0].country_code);
+        // Ako naziv nije mjesto, pokušaj s poštom iz adrese.
+        const post = (g[0].address.match(/\b\d{4,5} [^|,]+/) || [])[0];
+        if (!h && post) { await pause(); h = await find(post.replace(/ [A-Z]{2}$/, ''), g[0].country_code); }
+        if (h) { for (const r of g) { r.lat = +(+h.lat).toFixed(3); r.lon = +(+h.lon).toFixed(3); } save(); renderMap(filtered()); }
+        failed = 0;
+      } catch { if (++failed === 3) break; }
+      await pause();
+    }
+  } finally { busy = false; save(); renderMap(filtered()); }
 }
 
 // ---------- ispravak i ručni unos ----------
@@ -191,7 +218,8 @@ document.addEventListener('click', e => {
   if (d.act) ACT[d.act](); else if (d.edit) openEdit(d.edit);
 });
 $('#file').addEventListener('change', async e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) await importFiles(f); });
-$('#fYear').onchange = $('#fCountry').onchange = render;
+$('#fYear').onchange = $('#fCountry').onchange = () => { touched = false; render(); };
 // Leaflet se učitava prije ovog modula (defer), pa je karta odmah spremna.
 render();
+enrich();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
