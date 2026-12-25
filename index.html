@@ -3,56 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#10171c">
+<meta name="theme-color" content="#0b0d12">
 <meta name="robots" content="noindex">
-<title>Punjenja – statistika i karta</title>
+<title>Supercharger Statistika &amp; Karta</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <h1>Punjenja</h1>
-  <div class="filters" id="filters">
-    <select id="fYear" aria-label="Godina"></select>
-    <select id="fCountry" aria-label="Država"></select>
-  </div>
-</header>
-<main>
-  <section id="empty" class="empty" hidden>
-    <h2>Učitaj svoja punjenja</h2>
-    <p>Odaberi datoteku s podacima (JSON) ili Tesline račune (ZIP ili PDF). Podaci ostaju spremljeni samo u ovom pregledniku.</p>
-    <button class="primary" data-act="import">Odaberi datoteke</button>
-    <button data-act="add">Upiši ručno</button>
-  </section>
-
-  <section id="v-stats" class="view"></section>
-  <section id="v-map" class="view" hidden><div id="map"></div><p id="mapNote" class="note"></p></section>
-  <section id="v-list" class="view" hidden></section>
-  <section id="v-data" class="view" hidden>
-    <h2>Dodaj podatke</h2>
-    <p class="note">Računi iz Tesla aplikacije (ZIP ili PDF) i datoteke JSON. Račun koji već postoji ne broji se dvaput.</p>
-    <div class="stack">
-      <button class="primary" data-act="import">Uvezi datoteke</button>
-      <button data-act="add">Upiši punjenje ručno</button>
+  <header>
+    <h1>Supercharger Statistika &amp; Karta</h1>
+    <div class="controls">
+      <select id="fCountry" aria-label="Država"></select>
+      <select id="fYear" aria-label="Godina"></select>
+      <button data-act="json">Izvoz JSON</button>
+      <button class="primary" data-act="import">Uvoz (JSON, ZIP, PDF)</button>
     </div>
-    <div id="importResult" aria-live="polite"></div>
-    <h2>Sigurnosna kopija</h2>
-    <p class="note">Podaci su samo na ovom uređaju. Ako obrišeš podatke preglednika, nestaju i oni, zato povremeno spremi kopiju.</p>
-    <div class="stack">
-      <button data-act="json">Spremi kopiju (JSON)</button>
-      <button data-act="csv">Izvezi za Excel (CSV)</button>
-      <button class="danger" data-act="wipe">Obriši sve s uređaja</button>
+  </header>
+  <div id="empty" class="msg" hidden><p>Dodirni <b>Uvoz</b> i odaberi datoteku s podacima ili Tesline račune. Podaci ostaju samo u ovom pregledniku.</p></div>
+  <div id="importResult" class="msg" aria-live="polite" hidden></div>
+  <section class="kpis" id="kpis"></section>
+  <main class="layout">
+    <div class="mapbox"><div id="map"></div><p id="mapNote" class="note"></p></div>
+    <div class="card">
+      <h3 style="margin-top:0">Statistika po državama</h3>
+      <table id="countryTable"><thead><tr><th>Država</th><th>Punjenja</th><th>kWh</th><th>EUR</th></tr></thead><tbody></tbody></table>
+      <h3 style="margin-top:18px">Statistika po punjačima</h3>
+      <table id="stationTable"><thead><tr><th>Punjač</th><th>Država</th><th>X</th><th>kWh</th><th>EUR</th></tr></thead><tbody></tbody></table>
+      <p id="statNote" class="note"></p>
     </div>
-  </section>
-</main>
-<nav aria-label="Prikaz">
-  <button data-view="stats" aria-current="page">Pregled</button>
-  <button data-view="map">Karta</button>
-  <button data-view="list">Punjenja</button>
-  <button data-view="data">Podaci</button>
-</nav>
+  </main>
+  <details class="more"><summary>Popis punjenja i ispravci</summary>
+    <div class="controls"><button data-act="add">Upiši ručno</button><button data-act="csv">Izvoz za Excel</button><button class="danger" data-act="wipe">Obriši sve</button></div>
+    <div id="v-list"></div>
+  </details>
 <input type="file" id="file" multiple accept=".json,.zip,.pdf,application/json,application/zip,application/pdf" hidden>
 <dialog id="edit"><form method="dialog" id="editForm">
   <h2 id="editTitle"></h2><p id="editInfo" class="note"></p>

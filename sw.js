@@ -1,7 +1,7 @@
 // Prvo mreža, a bez mreže spremljena kopija. Briše samo vlastite stare kopije,
 // jer na istoj github.io adresi žive i druge aplikacije.
 const PREFIX = 'punjenja-';
-const CACHE = PREFIX + 'v1';
+const CACHE = PREFIX + 'v2';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'parser.js', 'manifest.json', 'icon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()

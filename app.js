@@ -1,6 +1,6 @@
 import { parseInvoice, toLines, COUNTRIES } from './parser.js';
 
-const KEY = 'punjenja-podaci-v1';
+const KEY = 'punjenja-podaci-v1', MAPKEY = 'punjenja-karta';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf = (d) => new Intl.NumberFormat('hr-HR', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always' });
@@ -10,7 +10,7 @@ const cname = r => COUNTRIES[r.country_code] || r.country_code || 'Nepoznato';
 // Datum može biti potpun (2026-04-07) ili samo mjesec (2026-11).
 const fdate = d => { const [y, m, x] = (d || '').split('-'); return x ? `${+x}. ${+m}. ${y}.` : m ? `${MON[m - 1]} ${y}.` : 'bez datuma'; };
 
-let records = [], view = 'stats', map, layer, picked = null, editing = null, saveOk = true;
+let records = [], map, layer, editing = null, saveOk = true;
 try { records = (JSON.parse(localStorage.getItem(KEY)) || []).map(clean).filter(Boolean); } catch { records = []; }
 
 function clean(r) {
@@ -37,33 +37,16 @@ function fillFilters() {
   set($('#fCountry'), 'Sve države', [...new Map(records.map(r => [r.country_code, cname(r)]))].sort((a, b) => a[1].localeCompare(b[1], 'hr')));
 }
 
-function table(head, groups) {
-  return `<table><thead><tr><th scope="col">${head}</th><th scope="col">Broj</th><th scope="col">Trošak</th><th scope="col">€/kWh</th></tr></thead><tbody>` +
-    groups.map(([k, sub, rs]) => { const t = sum(rs); return `<tr><td>${esc(k)}<small>${sub ? esc(sub) + ' · ' : ''}${kwh(t.kwh)}</small></td><td>${t.n}</td><td>${eur(t.eur)}</td><td>${t.avg ? nf(2).format(t.avg) : '–'}</td></tr>`; }).join('') + '</tbody></table>';
-}
-
-function buckets(rs) {
-  const y = $('#fYear').value;
-  if (y) return MON.map((m, i) => ({ id: `${y}-${String(i + 1).padStart(2, '0')}`, label: m, long: `${m} ${y}.` })).map(b => ({ ...b, t: sum(rs.filter(r => r.date.startsWith(b.id))) }));
-  return [...new Set(rs.map(r => r.date.slice(0, 4)).filter(Boolean))].sort().map(b => ({ id: b, label: b + '.', long: b + '.', t: sum(rs.filter(r => r.date.startsWith(b))) }));
-}
-
 function renderStats(rs) {
-  const t = sum(rs), bs = buckets(rs), max = Math.max(1, ...bs.map(b => b.t.eur));
-  const st = [...group(rs, r => r.station + '|' + r.country_code)].map(([, g]) => [g[0].station, cname(g[0]), g]).sort((a, b) => b[2].length - a[2].length || sum(b[2]).eur - sum(a[2]).eur);
-  const co = [...group(rs, cname)].map(([k, g]) => [k, '', g]).sort((a, b) => b[2].length - a[2].length);
-  if (!bs.some(b => b.id === picked)) picked = (bs.filter(b => b.t.n).at(-1) || {}).id;
-  const p = bs.find(b => b.id === picked), missing = rs.filter(r => r.eur === null).length, permin = rs.filter(r => !r.kwh).length;
-  $('#v-stats').innerHTML = `
-  <div class="hero"><strong>${eur(t.eur)}</strong><span>ukupno za ${int(t.n)} ${t.n % 10 === 1 && t.n % 100 !== 11 ? 'račun' : 'računa'}</span></div>
-  <div class="facts"><div><b>${kwh(t.kwh)}</b><small>energija</small></div><div><b>${nf(2).format(t.avg)} €</b><small>po kWh</small></div><div><b>${st.length}</b><small>punionica</small></div></div>
-  ${bs.length ? `<h2>Trošak po ${$('#fYear').value ? 'mjesecima' : 'godinama'}</h2><div class="chart"><p class="read" aria-live="polite">${p ? `<b>${p.long}</b> ${eur(p.t.eur)} · ${kwh(p.t.kwh)} · ${p.t.n}×` : ''}</p>
-  <div class="bars">${bs.map(b => `<button data-pick="${b.id}" aria-pressed="${b.id === picked}" aria-label="${b.long} ${eur(b.t.eur)}"><i style="height:${b.t.eur / max * 100}%"></i></button>`).join('')}</div>
-  <div class="axis" aria-hidden="true">${bs.map(b => `<span>${b.label}</span>`).join('')}</div></div>` : ''}
-  <h2>Države</h2>${table('Država', co)}
-  <h2>Punionice</h2>${table('Punionica', st)}
-  ${permin ? `<p class="note">Bez kWh na računu (naplata po minuti): ${permin}. Ulazi u trošak, ali ne u prosječnu cijenu.</p>` : ''}
-  ${missing ? `<p class="note">Bez preračuna u eure: ${missing}. Iznos upiši u popisu punjenja.</p>` : ''}`;
+  const t = sum(rs), row = c => `<tr>${c.map(x => `<td>${x}</td>`).join('')}</tr>`;
+  const by = f => [...group(rs, f).values()].map(g => [g[0], sum(g)]).sort((a, b) => b[1].n - a[1].n || b[1].eur - a[1].eur);
+  const st = by(r => r.station + '|' + r.country_code);
+  $('#kpis').innerHTML = [['Ukupno punjenja', int(t.n)], ['Ukupno kWh', nf(1).format(t.kwh)], ['Ukupno EUR', eur(t.eur)], ['Punjači', st.length]]
+    .map(([l, v]) => `<div class="kpi"><div class="label">${l}</div><div class="val">${v}</div></div>`).join('');
+  $('#countryTable tbody').innerHTML = by(cname).map(([r, x]) => row([esc(cname(r)), x.n, nf(1).format(x.kwh), eur(x.eur)])).join('');
+  $('#stationTable tbody').innerHTML = st.map(([r, x]) => row([esc(r.station), esc(cname(r)), x.n, nf(1).format(x.kwh), eur(x.eur)])).join('');
+  const missing = rs.filter(r => r.eur === null).length;
+  $('#statNote').textContent = missing ? `Bez preračuna u eure: ${missing}. Iznos upiši u popisu punjenja.` : '';
 }
 
 function renderList(rs) {
@@ -74,8 +57,17 @@ function renderList(rs) {
 function renderMap(rs) {
   if (!window.L) { $('#mapNote').textContent = 'Karta se nije učitala. Provjeri vezu s internetom pa ponovno otvori aplikaciju.'; return; }
   if (!map) {
-    map = L.map('map').setView([46, 14.5], 6);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap' }).addTo(map);
+    map = L.map('map').setView([47.2, 15.2], 5);
+    const osm = '&copy; OpenStreetMap';
+    const maps = {
+      'Standardna': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: osm }),
+      'Satelitska': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, attribution: 'Tiles &copy; Esri, Maxar, Earthstar Geographics' }),
+      'Tamna': L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19, subdomains: 'abcd', attribution: osm + ' &copy; CARTO' })
+    };
+    let chosen; try { chosen = localStorage.getItem(MAPKEY); } catch { /* nije bitno */ }
+    (Object.hasOwn(maps, chosen) ? maps[chosen] : maps['Standardna']).addTo(map);
+    L.control.layers(maps, null, { collapsed: false }).addTo(map);
+    map.on('baselayerchange', e => { try { localStorage.setItem(MAPKEY, e.name); } catch { /* nije bitno */ } });
     layer = L.layerGroup().addTo(map);
   }
   map.invalidateSize(); layer.clearLayers();
@@ -84,21 +76,17 @@ function renderMap(rs) {
   for (const g of gs) {
     const c = g.find(r => r.lat !== null && r.lon !== null); if (!c) { none++; continue; }
     const t = sum(g); pts.push([c.lat, c.lon]);
-    L.circleMarker([c.lat, c.lon], { radius: 6 + Math.sqrt(t.n) * 3, color: '#fff', weight: 2, fillColor: '#08755f', fillOpacity: .85 })
+    L.circleMarker([c.lat, c.lon], { radius: Math.min(18, 6 + t.n * 1.4), color: '#e31937', fillColor: '#e31937', fillOpacity: .65 })
       .bindPopup(`<b>${esc(c.station)}</b>, ${esc(cname(c))}<br>${t.n}× · ${kwh(t.kwh)}<br>${eur(t.eur)}`).addTo(layer);
   }
   if (pts.length) map.fitBounds(pts, { padding: [30, 30], maxZoom: 11 });
-  $('#mapNote').textContent = 'Položaji su približni; veći krug znači više punjenja.' + (none ? ` Bez položaja na karti: ${none}.` : '');
+  $('#mapNote').textContent = (none ? `Bez položaja na karti: ${none}.` : '');
 }
 
 function render() {
-  const has = records.length > 0; fillFilters();
-  $('#empty').hidden = has || view === 'data'; $('#filters').hidden = !has || view === 'data';
-  for (const v of ['stats', 'map', 'list', 'data']) $('#v-' + v).hidden = v !== view || (!has && v !== 'data');
-  document.querySelectorAll('nav button').forEach(b => b.dataset.view === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  if (!has) return;
-  const rs = filtered();
-  if (view === 'stats') renderStats(rs); else if (view === 'list') renderList(rs); else if (view === 'map') renderMap(rs);
+  const rs = (fillFilters(), filtered());
+  $('#empty').hidden = records.length > 0;
+  renderStats(rs); renderList(rs); renderMap(rs);
 }
 
 // ---------- uvoz ----------
@@ -116,8 +104,8 @@ async function readPdf(buf, name) {
 const loadZip = () => window.JSZip ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/jszip.min.js'; s.onload = ok; s.onerror = () => no(new Error('ZIP čitač se nije učitao')); document.head.append(s); });
 
 async function importFiles(files) {
-  view = 'data'; render();
-  const out = $('#importResult'), found = [], errors = [];
+  const out = $('#importResult'); out.hidden = false;
+  const found = [], errors = [];
   const say = t => { out.innerHTML = `<p>${esc(t)}</p>`; };
   const pdf = async (buf, name) => { try { found.push(await readPdf(buf, name)); say(`Pročitano računa: ${found.length}`); } catch (e) { errors.push(`${name}: ${e.message}`); } };
   say('Čitam datoteke…');
@@ -144,7 +132,7 @@ async function importFiles(files) {
   for (const r of records) if (r.lat === null) { const k = records.find(x => x.lat !== null && x.station === r.station && x.country_code === r.country_code); if (k) { r.lat = k.lat; r.lon = k.lon; } }
   save();
   const done = () => { out.innerHTML = `<p><b>Dodano: ${added}.</b>${fixed ? ` Dopunjen datum: ${fixed}.` : ''}${same ? ` Već postoji: ${same}.` : ''}</p>${saveOk ? '' : '<p class="err">Preglednik nije dopustio spremanje. Izvezi kopiju prije zatvaranja.</p>'}${errors.length ? `<p class="err">Nije uvezeno: ${errors.length}</p><ul>${errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}`; };
-  done(); fillFilters(); await enrich(); done();
+  done(); render(); await enrich(); done(); render();
 }
 
 // Dopuna za nove račune: tečaj ECB-a i položaj punionice (šalje se samo naziv i pošta punionice).
@@ -185,7 +173,7 @@ $('#editForm').addEventListener('submit', e => {
   if (moved) { const s = records.find(x => x !== r && x.station === r.station && x.country_code === r.country_code && x.lat !== null); r.lat = s ? s.lat : null; r.lon = s ? s.lon : null; }
   if (!editing) records.push(r);
   if (!save()) { $('#editErr').textContent = 'Preglednik nije dopustio spremanje.'; return; }
-  $('#edit').close(); if (view === 'data') view = 'list'; render(); if (r.lat === null) enrich().then(render);
+  $('#edit').close(); render(); if (r.lat === null) enrich().then(render);
 });
 $('#editCancel').onclick = () => $('#edit').close();
 $('#editDel').onclick = () => { if (confirm('Obrisati ovo punjenje?')) { records = records.filter(r => r !== editing); save(); $('#edit').close(); render(); } };
@@ -196,13 +184,14 @@ const ACT = {
   json: () => download('punjenja-kopija.json', JSON.stringify(records, null, 1), 'application/json'),
   csv: () => { const q = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; }, n = v => v === null ? '' : String(v).replace('.', ',');
     download('punjenja.csv', '\ufeff' + [['Račun', 'Datum', 'Punionica', 'Država', 'kWh', 'Minute', 'Iznos', 'Valuta', 'EUR'].join(';'), ...records.map(r => [q(r.invoice), q(r.date), q(r.station), q(cname(r)), n(r.kwh), n(r.minutes), n(r.amount), q(r.currency), n(r.eur)].join(';'))].join('\r\n'), 'text/csv'); },
-  wipe: () => { if (confirm(`Obrisati svih ${records.length} punjenja s ovog uređaja? To se ne može poništiti.`)) { records = []; save(); $('#importResult').innerHTML = ''; view = 'stats'; render(); } }
+  wipe: () => { if (confirm(`Obrisati svih ${records.length} punjenja s ovog uređaja? To se ne može poništiti.`)) { records = []; save(); $('#importResult').hidden = true; render(); } }
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.act) ACT[d.act](); else if (d.view) { view = d.view; render(); scrollTo(0, 0); } else if (d.edit) openEdit(d.edit); else if (d.pick) { picked = d.pick; renderStats(filtered()); }
+  if (d.act) ACT[d.act](); else if (d.edit) openEdit(d.edit);
 });
 $('#file').addEventListener('change', async e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) await importFiles(f); });
 $('#fYear').onchange = $('#fCountry').onchange = render;
+// Leaflet se učitava prije ovog modula (defer), pa je karta odmah spremna.
 render();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

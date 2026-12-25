@@ -1,9 +1,9 @@
-# Punjenja
+# Supercharger Statistika & Karta
 
 Aplikacija za mobitel i računalo: trošak, energija i karta Supercharger punjenja.
 
-- pregled po godinama, mjesecima, državama i punionicama
-- karta punionica
+- pregled po godinama, državama i punjačima
+- karta s tri podloge: standardna, satelitska i tamna
 - uvoz Teslinih računa (ZIP ili PDF) i datoteke JSON, ručni unos i ispravci
 - izvoz u JSON (sigurnosna kopija) i CSV (Excel)
 
