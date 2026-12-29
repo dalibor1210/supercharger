@@ -1,7 +1,7 @@
-import { parseInvoice, toLines } from './parser.js?v=13';
-import { CODES, NUM } from './countries.js?v=13';
-import { T, LANGS, lang, setLang, known, country, fdate, fyear, num, eur, kwh, dec, setMoney, symbol } from './i18n.js?v=13';
-import { GUIDE } from './guide.js?v=13';
+import { parseInvoice, toLines } from './parser.js?v=14';
+import { CODES, NUM } from './countries.js?v=14';
+import { T, LANGS, lang, setLang, known, country, fdate, fyear, num, eur, kwh, dec, setMoney, symbol } from './i18n.js?v=14';
+import { GUIDE } from './guide.js?v=14';
 
 const KEY = 'punjenja-podaci-v1', UIKEY = 'punjenja-prikaz';
 const $ = s => document.querySelector(s);
@@ -178,7 +178,10 @@ function drawPins() {
   for (const { l } of groups) {
     const n = l.reduce((s, p) => s + p.t.n, 0), size = Math.min(50, 26 + Math.sqrt(n) * 3.4), many = l.length > 1, p = l[0], c = p.r.country_code;
     const m = L.marker(p.at, { title: many ? T('pinMany', l.length, n) : sname(p.r), icon: L.divIcon({ className: '', iconSize: [size, size], html: `<div class="pin${many ? ' many' : ''}" style="background:${color(c)}">${n}</div>` }) }).addTo(layers.pin);
-    if (many) m.on('click', () => map.fitBounds(l.map(x => x.at), { padding: [50, 50], maxZoom: 13 }));
+    // Punjači na istoj točki ne mogu se razdvojiti približavanjem, pa se otvara popis.
+    const span = i => Math.max(...l.map(x => x.at[i])) - Math.min(...l.map(x => x.at[i]));
+    if (many && Math.max(span(0), span(1)) < 0.001) m.bindPopup(`<b>${T('pinMany', l.length, n)}</b>` + l.map(x => `<br>${flag(x.r.country_code)} ${esc(sname(x.r))}: ${x.t.n}x · ${eur(x.t.eur)}`).join(''), { maxHeight: 240 });
+    else if (many) m.on('click', () => map.fitBounds(l.map(x => x.at), { padding: [50, 50], maxZoom: 17 }));
     else m.bindPopup(`<b>${flag(c)} ${esc(sname(p.r))}</b><br>${n}x · ${energy(p.t)}<br><b>${eur(p.t.eur)}</b>${p.t.avg ? ` · ${pkwh(p.t.avg)}` : ''}<br>${T('kLast', fdate(p.last))}`);
   }
 }
@@ -287,9 +290,17 @@ async function importFiles(files) {
   showResult = done; done(); render(); await enrich(); done(); render();
 }
 
-// Dopuna za nove račune: tečaj ECB-a i položaj punionice (šalje se samo naziv i pošta punionice).
+// Dopuna za nove račune: tečaj ECB-a i položaj punionice (šalje se samo naziv i adresa punionice).
 // Tečaj ECB-a iz prosinca 2026., ako dohvat ne uspije.
 const RATES = { CZK: 24.493, PLN: 4.4447 };
+// Ulica punionice iz adrese „Mjesto, Država | Ulica 1 | 10000 Grad“.
+function streetOf(r) {
+  const p = r.address.split(' | '); if (/^[^,\d]+, [^,\d]+/.test(p[0])) p.shift();
+  if (/^(?=.*\d)[A-Z0-9][A-Z0-9 -]{2,9} /.test(p.at(-1) || '')) p.pop();
+  return /\p{L}{4}/u.test(p[0] || '') ? p[0].trim() : '';
+}
+const GEOKEY = 'punjenja-ulice';
+const km = (a, b) => Math.hypot((a.lat - b.lat) * 111, (a.lon - b.lon) * 111 * Math.cos(a.lat * Math.PI / 180));
 async function enrich() {
   if (busy) return;
   busy = true;
@@ -308,7 +319,7 @@ async function enrich() {
     }
     if (noEur.length) { save(); render(); }
     const todo = records.filter(r => r.lat === null && r.station !== UNKNOWN);
-    let failed = 0;
+    let failed = 0; const fresh = new Set();
     for (const g of group(todo, r => r.station + '|' + r.country_code).values()) {
       try {
         // „Tokyo, Japan - Odaiba“ → „Tokyo, Japan“; bez toga sam naziv punionice.
@@ -318,7 +329,23 @@ async function enrich() {
         const post = (g[0].address.match(/(?:^|\| )((?=[^|]*\d)[A-Z0-9][A-Z0-9 -]{2,9} [^|]+)$/) || [])[1];
         if (!h && post) { await pause(); h = await find(post.replace(/[ ,]+[A-Z]{2}$/, ''), g[0].country_code); }
         if (!h) { await pause(); h = await find(`${g[0].station}, ${country(g[0].country_code, 'en')}`); }
-        if (h) { for (const r of g) { r.lat = +(+h.lat).toFixed(3); r.lon = +(+h.lon).toFixed(3); } save(); renderMap(filtered(), false); }
+        if (h) { fresh.add(g[0].station + '|' + g[0].country_code); for (const r of g) { r.lat = +(+h.lat).toFixed(3); r.lon = +(+h.lon).toFixed(3); } save(); renderMap(filtered(), false); }
+        failed = 0;
+      } catch { if (++failed === 3) break; }
+      await pause();
+    }
+    // Točniji položaj po ulici, jednom za svaku punionicu; prihvaća se samo blizu već nađenog mjesta.
+    let done = []; try { done = JSON.parse(localStorage.getItem(GEOKEY)) || []; } catch { /* prazno */ }
+    done = done.filter(k => !fresh.has(k));
+    failed = 0;
+    for (const [k, g] of group(records.filter(r => r.lat !== null && !r.invoice.startsWith('DEMO-')), r => r.station + '|' + r.country_code)) {
+      const st = g.map(streetOf).find(Boolean); if (!st || done.includes(k)) continue;
+      try {
+        let h = await find(`${st}, ${g[0].station}`, g[0].country_code); const bare = st.replace(/\s+\d.*$/, '');
+        if (!h && bare !== st) { await pause(); h = await find(`${bare}, ${g[0].station}`, g[0].country_code); }
+        const at = h && { lat: +(+h.lat).toFixed(4), lon: +(+h.lon).toFixed(4) };
+        if (at && km(at, g[0]) < 30) { for (const r of g) Object.assign(r, at); save(); renderMap(filtered(), false); }
+        done.push(k); try { localStorage.setItem(GEOKEY, JSON.stringify(done)); } catch { /* bez pamćenja */ }
         failed = 0;
       } catch { if (++failed === 3) break; }
       await pause();
