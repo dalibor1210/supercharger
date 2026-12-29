@@ -1,6 +1,6 @@
-import { parseInvoice, toLines, COUNTRIES } from './parser.js?v=8';
-import { T, LANGS, lang, setLang, known, country, fdate, fyear, num, eur, kwh, dec } from './i18n.js?v=8';
-import { GUIDE } from './guide.js?v=8';
+import { parseInvoice, toLines, COUNTRIES } from './parser.js?v=9';
+import { T, LANGS, lang, setLang, known, country, fdate, fyear, num, eur, kwh, dec } from './i18n.js?v=9';
+import { GUIDE } from './guide.js?v=9';
 
 const KEY = 'punjenja-podaci-v1', UIKEY = 'punjenja-prikaz';
 const $ = s => document.querySelector(s);
@@ -75,7 +75,7 @@ function renderList(rs) {
 }
 
 // ---------- karta ----------
-const ISO = { HR: 191, SI: 705, AT: 40, DE: 276, IT: 380, CZ: 203, PL: 616, HU: 348, SK: 703, CH: 756, FR: 250, NL: 528, BE: 56, LU: 442, RS: 688, BA: 70, ME: 499, RO: 642, BG: 100, GR: 300, ES: 724, PT: 620, DK: 208, SE: 752, NO: 578 };
+const ISO = { HR: 191, SI: 705, AT: 40, DE: 276, IT: 380, CZ: 203, PL: 616, HU: 348, SK: 703, CH: 756, FR: 250, NL: 528, BE: 56, LU: 442, RS: 688, BA: 70, ME: 499, RO: 642, BG: 100, GR: 300, ES: 724, PT: 620, DK: 208, SE: 752, NO: 578, FI: 246, IE: 372, GB: 826, LT: 440, LV: 428, EE: 233, LI: 438, TR: 792, US: 840, CA: 124 };
 const LABEL = { HR: [45.6, 17.3], SI: [46.05, 14.7], AT: [47.35, 13.3], DE: [50.6, 10.2], IT: [42.6, 13.2], CZ: [49.85, 15.1], PL: [52, 19.3], HU: [47.1, 19.4], SK: [48.7, 19.5], CH: [46.8, 8.2], FR: [46.8, 2.5] };
 const bases = {}, layers = {}, shapes = {};
 let baseNow, shapesAsked = false, pins = [];
