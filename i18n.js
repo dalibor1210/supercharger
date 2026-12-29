@@ -1,5 +1,5 @@
 // Tekstovi na tri jezika: [hrvatski, njemački, engleski]
-import { isCountry } from './countries.js?v=11';
+import { isCountry } from './countries.js?v=12';
 export const LANGS = ['hr', 'de', 'en'];
 const D = {
   title: ['Supercharger Statistika & Karta', 'Supercharger Statistik & Karte', 'Supercharger Stats & Map'],
@@ -15,6 +15,9 @@ const D = {
   demo: ['👀 Pogledaj primjer', '👀 Beispiel ansehen', '👀 See an example'], demoOn: ['Ovo su izmišljeni podaci za primjer.', 'Das sind erfundene Beispieldaten.', 'This is made-up example data.'], demoOff: ['Zatvori primjer', 'Beispiel schließen', 'Close example'],
   legal: ['Neslužbena aplikacija, nije povezana s Teslom. Autor: Dalibor Grakalic', 'Inoffizielle App, nicht mit Tesla verbunden. Autor: Dalibor Grakalic', 'Unofficial app, not affiliated with Tesla. Author: Dalibor Grakalic'],
   kofi: ['☕ Časti me kavom', '☕ Spendier mir einen Kaffee', '☕ Buy me a coffee'],
+  currency: ['Valuta prikaza', 'Anzeigewährung', 'Display currency'],
+  curLoad: ['Dohvaćam tečajeve…', 'Wechselkurse werden geladen…', 'Loading exchange rates…'],
+  curFail: ['Tečajevi se nisu učitali, zato prikazujem eure. Provjeri vezu i odaberi valutu ponovno.', 'Die Wechselkurse konnten nicht geladen werden, daher siehst du Euro. Prüfe die Verbindung und wähle die Währung erneut.', 'Exchange rates did not load, so amounts are in euros. Check your connection and choose the currency again.'],
   language: ['Jezik', 'Sprache', 'Language'],
   empty: ['Dodirni „Dodaj račune“ i odaberi Tesline račune (ZIP ili PDF) ili svoju kopiju (JSON). Podaci ostaju samo u ovom pregledniku.', 'Tippe auf „Rechnungen hinzufügen“ und wähle deine Tesla-Rechnungen (ZIP oder PDF) oder deine Sicherung (JSON). Die Daten bleiben nur in diesem Browser.', 'Tap “Add invoices” and choose your Tesla invoices (ZIP or PDF) or your backup (JSON). Your data stays in this browser only.'],
   year: ['Godina', 'Jahr', 'Year'], country: ['Država', 'Land', 'Country'], search: ['Pretraži', 'Suchen', 'Search'],
@@ -26,7 +29,7 @@ const D = {
   full: ['Karta preko cijelog ekrana', 'Karte im Vollbild', 'Full-screen map'], fullExit: ['Zatvori cijeli ekran', 'Vollbild beenden', 'Exit full screen'],
   sideTitle: ['Punjači na karti', 'Stationen auf der Karte', 'Chargers on the map'],
   addManual: ['➕ Upiši ručno', '➕ Manuell eintragen', '➕ Add manually'], excel: ['Izvoz za Excel', 'Export für Excel', 'Export for Excel'],
-  date: ['Datum', 'Datum', 'Date'], station: ['Punionica', 'Ladestation', 'Charger'], energyK: ['Energija (kWh)', 'Energie (kWh)', 'Energy (kWh)'], amountE: ['Iznos (€)', 'Betrag (€)', 'Amount (€)'],
+  date: ['Datum', 'Datum', 'Date'], station: ['Punionica', 'Ladestation', 'Charger'], energyK: ['Energija (kWh)', 'Energie (kWh)', 'Energy (kWh)'], amountE: ['Iznos ({0})', 'Betrag ({0})', 'Amount ({0})'],
   del: ['Obriši', 'Löschen', 'Delete'], cancel: ['Odustani', 'Abbrechen', 'Cancel'], save: ['Spremi', 'Speichern', 'Save'], close: ['Zatvori', 'Schließen', 'Close'],
   rates: ['Tečajevi', 'Wechselkurse', 'Exchange rates'], resetEcb: ['Vrati ECB', 'EZB-Kurse', 'Reset to ECB'],
   unknown: ['Nepoznato', 'Unbekannt', 'Unknown'], unknownSt: ['Nepoznata stanica', 'Unbekannte Station', 'Unknown charger'], noDate: ['bez datuma', 'ohne Datum', 'no date'],
@@ -72,6 +75,15 @@ export function fdate(d) {
 export const fyear = y => i === 0 ? y + '.' : y;
 const nf = d => new Intl.NumberFormat(['hr-HR', 'de-DE', 'en-GB'][i], { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always' });
 export const num = (n, d) => nf(d).format(n);
-export const eur = n => i === 2 ? '€' + num(n, 2) : num(n, 2) + ' €';
+// Iznos u valuti prikaza; jen, von i slične nemaju decimala, osim kod cijene po kWh.
+let cur = 'EUR';
+export const setMoney = c => { cur = c; };
+export const symbol = (c = cur) => new Intl.NumberFormat('en', { style: 'currency', currency: c, currencyDisplay: 'narrowSymbol' }).formatToParts(0).find(p => p.type === 'currency').value;
+export function eur(n, unit = false) {
+  const o = { style: 'currency', currency: cur, currencyDisplay: 'narrowSymbol', useGrouping: 'always' };
+  const d = new Intl.NumberFormat('en', { style: 'currency', currency: cur }).resolvedOptions().maximumFractionDigits;
+  if (unit) o.minimumFractionDigits = o.maximumFractionDigits = d || 1;
+  return new Intl.NumberFormat(['hr-HR', 'de-DE', 'en-GB'][i], o).format(n);
+}
 export const kwh = n => num(n, 1) + ' kWh';
 export const dec = n => i === 2 ? String(n) : String(n).replace('.', ',');

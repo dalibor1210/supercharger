@@ -1,7 +1,7 @@
-import { parseInvoice, toLines } from './parser.js?v=11';
-import { CODES, NUM } from './countries.js?v=11';
-import { T, LANGS, lang, setLang, known, country, fdate, fyear, num, eur, kwh, dec } from './i18n.js?v=11';
-import { GUIDE } from './guide.js?v=11';
+import { parseInvoice, toLines } from './parser.js?v=12';
+import { CODES, NUM } from './countries.js?v=12';
+import { T, LANGS, lang, setLang, known, country, fdate, fyear, num, eur, kwh, dec, setMoney, symbol } from './i18n.js?v=12';
+import { GUIDE } from './guide.js?v=12';
 
 const KEY = 'punjenja-podaci-v1', UIKEY = 'punjenja-prikaz';
 const $ = s => document.querySelector(s);
@@ -16,7 +16,7 @@ const saveUi = () => { try { localStorage.setItem(UIKEY, JSON.stringify(ui)); } 
 const cname = r => country(r.country_code) || T('unknown');
 const UNKNOWN = 'Nepoznata stanica'; // zapis u podacima; na ekranu se prevodi
 const sname = r => r.station === UNKNOWN ? T('unknownSt') : r.station;
-const pkwh = n => lang() === 'en' ? `€${num(n, 2)}/kWh` : `${num(n, 2)} €/kWh`;
+const pkwh = n => eur(n, true) + '/kWh';
 const errText = e => known(e.message) ? T(e.message) : e.message;
 
 let records = [], map, busy = false, tab = 'map', editing = null, showResult = null, saveOk = true, kept = null; // kept: pravi podaci dok je otvoren primjer
@@ -30,13 +30,46 @@ function clean(r) {
     address: String(r.address || ''), lat: n(r.lat), lon: n(r.lon), kwh: n(r.kwh) || 0, minutes: n(r.minutes) || 0,
     amount: n(r.amount) ?? n(r.eur) ?? 0, currency: String(r.currency || 'EUR'), eur: n(r.eur) };
 }
+// ---------- valuta prikaza ----------
+// Podaci ostaju u valuti računa i u eurima; ovdje se samo preračunavaju za prikaz, po tečaju dana punjenja.
+const CURS = ['EUR', 'USD', 'GBP', 'CHF', 'JPY', 'CAD', 'AUD', 'CNY', 'CZK', 'PLN', 'HUF', 'RON', 'SEK', 'NOK', 'DKK', 'ISK', 'TRY', 'ILS', 'KRW', 'TWD', 'HKD', 'SGD', 'THB', 'MYR', 'PHP', 'IDR', 'INR', 'NZD', 'MXN', 'AED', 'SAR', 'QAR', 'JOD', 'MAD', 'KZT', 'CLP', 'COP', 'BRL', 'ZAR'];
+const FXKEY = 'punjenja-tecajevi';
+let cur = 'EUR', fx = {}, fxBusy = false;
+try { fx = JSON.parse(localStorage.getItem(FXKEY)) || {}; } catch { fx = {}; }
+const fday = d => (d || '').length === 10 ? d : d ? d + '-15' : '';
+const rateOf = d => cur === 'EUR' ? 1 : fx[cur]?.[fday(d)];
+const val = r => r.currency === cur ? r.amount : r.eur === null ? null : cur === 'EUR' ? r.eur : rateOf(r.date) ? r.eur * rateOf(r.date) : null;
+const missingDays = c => c === 'EUR' ? [] : [...new Set(records.filter(r => r.currency !== c && r.eur !== null && r.date && !fx[c]?.[fday(r.date)]).map(r => fday(r.date)))].sort();
+async function loadRates(c) {
+  const days = missingDays(c); if (!days.length) return;
+  const from = new Date(Date.parse(days[0]) - 8 * 864e5).toISOString().slice(0, 10), to = days.at(-1);
+  const get = async u => { const r = await fetch(u, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error('fx'); return r.json(); };
+  let list = [];
+  try { list = Object.entries((await get(`https://api.frankfurter.dev/v1/${from}..${to}?base=EUR&symbols=${c}`)).rates).map(([d, x]) => [d, x[c]]); } catch { /* ECB nema tu valutu */ }
+  if (!list.length) list = (await get(`https://api.frankfurter.dev/v2/rates?from=${from}&to=${to}&base=EUR&quotes=${c}`)).map(x => [x.date, x.rate]);
+  list = list.filter(x => x[1] > 0).sort((a, b) => a[0] < b[0] ? -1 : 1);
+  if (!list.length) throw new Error('fx');
+  fx[c] ??= {};
+  for (const d of days) fx[c][d] = (list.filter(x => x[0] <= d).at(-1) || list[0])[1]; // vikend: zadnji radni dan
+  try { localStorage.setItem(FXKEY, JSON.stringify(fx)); } catch { /* dohvatit će se ponovno */ }
+}
+function useCur(c) { cur = c; setMoney(c); $('#cur').value = c; $('#amountL').textContent = T('amountE', symbol()); }
+async function setCur(c) {
+  if (fxBusy) { $('#cur').value = cur; return; }
+  const note = $('#curNote'); note.hidden = true; fxBusy = true;
+  if (missingDays(c).length) { note.textContent = T('curLoad'); note.hidden = false; }
+  try { await loadRates(c); note.hidden = true; useCur(c); ui.cur = c; saveUi(); }
+  catch { note.textContent = T('curFail'); note.hidden = false; useCur('EUR'); }
+  fxBusy = false; render();
+}
+
 function save() {
   if (kept) return true;
   try { localStorage.setItem(KEY, JSON.stringify(records)); saveOk = true; } catch { saveOk = false; }
   return saveOk;
 }
 const sum = rs => { const t = { n: rs.length, kwh: 0, eur: 0, paid: 0, min: 0 };
-  for (const r of rs) { t.kwh += r.kwh; t.min += r.minutes; t.eur += r.eur || 0; if (r.kwh) t.paid += r.eur || 0; }
+  for (const r of rs) { t.kwh += r.kwh; t.min += r.minutes; const v = val(r) || 0; t.eur += v; if (r.kwh) t.paid += v; }
   t.avg = t.kwh ? t.paid / t.kwh : 0; return t; };
 const group = (rs, f) => { const m = new Map(); for (const r of rs) { const k = f(r); m.has(k) ? m.get(k).push(r) : m.set(k, [r]); } return m; };
 const filtered = () => records.filter(r => (!$('#fYear').value || r.date.startsWith($('#fYear').value)) && (!$('#fCountry').value || r.country_code === $('#fCountry').value) && match(r));
@@ -55,7 +88,7 @@ const energy = t => t.kwh ? kwh(t.kwh) : t.min + ' min';
 function renderStats(rs) {
   const t = sum(rs), st = byStation(rs), withK = rs.filter(r => r.kwh).length;
   const cs = [...group(rs, r => r.country_code)].map(([c, g]) => ({ c, t: sum(g), name: cname(g[0]) })).sort((a, b) => b.t.n - a.t.n);
-  const last = rs.map(r => r.date).sort().at(-1), missing = rs.filter(r => r.eur === null).length;
+  const last = rs.map(r => r.date).sort().at(-1), missing = rs.filter(r => val(r) === null).length;
   $('#kpis').innerHTML = [[T('kCharges'), num(t.n, 0), last ? T('kLast', fdate(last)) : ''], [T('kEnergy'), kwh(t.kwh), withK ? T('kAvg', kwh(t.kwh / withK)) : ''],
     [T('kCost'), `<span class="cy">${eur(t.eur)}</span>`, missing ? T('kNoRate', missing) : t.avg ? pkwh(t.avg) : ''], [T('kCountries'), cs.length, cs.map(c => flag(c.c)).join(' ')], [T('kStations'), st.length, T('kUnique')]]
     .map(([l, v, s]) => `<div class="kpi"><div class="label">${l}</div><div class="val">${v}</div><div class="sub">${s}</div></div>`).join('');
@@ -73,7 +106,7 @@ function renderStats(rs) {
 
 function renderList(rs) {
   const s = [...rs].sort((a, b) => (b.date || '0').localeCompare(a.date || '0') || b.invoice.localeCompare(a.invoice));
-  $('#v-list').innerHTML = `<p class="note">${T('tapFix')}</p>` + s.map(r => `<button class="item" data-edit="${esc(r.invoice)}"><b>${flag(r.country_code)} ${esc(sname(r))}</b><b class="cy">${r.eur === null ? `${num(r.amount, 2)} ${esc(r.currency)}` : eur(r.eur)}</b><small>${fdate(r.date)} · ${esc(cname(r))}</small><small>${r.kwh ? kwh(r.kwh) : r.minutes ? r.minutes + ' min' : ''}</small></button>`).join('');
+  $('#v-list').innerHTML = `<p class="note">${T('tapFix')}</p>` + s.map(r => `<button class="item" data-edit="${esc(r.invoice)}"><b>${flag(r.country_code)} ${esc(sname(r))}</b><b class="cy">${val(r) === null ? `${num(r.amount, 2)} ${esc(r.currency)}` : eur(val(r))}</b><small>${fdate(r.date)} · ${esc(cname(r))}</small><small>${r.kwh ? kwh(r.kwh) : r.minutes ? r.minutes + ' min' : ''}</small></button>`).join('');
 }
 
 // ---------- karta ----------
@@ -174,6 +207,8 @@ function applyLang() {
   document.querySelectorAll('[data-a]').forEach(e => e.setAttribute('aria-label', T(e.dataset.a)));
   document.querySelectorAll('[data-p]').forEach(e => { e.placeholder = T(e.dataset.p); });
   if ($('#guide').open) fillGuide();
+  $('#amountL').textContent = T('amountE', symbol());
+  $('#cur').innerHTML = CURS.map(c => { const s = symbol(c); return `<option value="${c}">${c}${s === c ? '' : ' ' + s}</option>`; }).join(''); $('#cur').value = cur;
   labelFull(); if (showResult) showResult();
 }
 
@@ -192,6 +227,7 @@ function renderMap(rs, refit = true) {
 
 function render() {
   const rs = (fillFilters(), filtered());
+  if (!fxBusy && missingDays(cur).length) { setCur(cur); return; } // nova punjenja: dohvati i njihove tečajeve
   $('#empty').hidden = records.length > 0; $('#demoBar').hidden = !kept;
   document.querySelectorAll('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== tab; });
   document.querySelectorAll('[data-tab]').forEach(b => b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
@@ -261,8 +297,8 @@ async function enrich() {
   const find = async (q, cc) => (await get('https://nominatim.openstreetmap.org/search?format=json&limit=1' + (cc ? '&countrycodes=' + cc.toLowerCase() : '') + '&q=' + encodeURIComponent(q)))[0];
   const pause = () => new Promise(ok => setTimeout(ok, 1100));
   try {
-    const fx = records.filter(r => r.eur === null && r.date.length === 10);
-    for (const r of fx) {
+    const noEur = records.filter(r => r.eur === null && r.date.length === 10);
+    for (const r of noEur) {
       let rate;
       try { rate = (await get(`https://api.frankfurter.dev/v1/${r.date}?base=EUR&symbols=${encodeURIComponent(r.currency)}`)).rates[r.currency]; } catch { /* slijedi pričuva */ }
       // ECB nema sve valute; druga verzija istog servisa ima i ostale (npr. AED, TWD).
@@ -270,7 +306,7 @@ async function enrich() {
       if (!(rate > 0) && r.date.startsWith('2026-12')) rate = RATES[r.currency];
       if (rate > 0) r.eur = Math.round(r.amount / rate * 100) / 100;
     }
-    if (fx.length) { save(); render(); }
+    if (noEur.length) { save(); render(); }
     const todo = records.filter(r => r.lat === null && r.station !== UNKNOWN);
     let failed = 0;
     for (const g of group(todo, r => r.station + '|' + r.country_code).values()) {
@@ -298,22 +334,26 @@ function openEdit(id) {
   $('#editTitle').textContent = T(r ? 'editT' : 'newT');
   $('#editInfo').textContent = !r ? '' : T('invoiceN', r.invoice) + (r.currency !== 'EUR' ? ` · ${num(r.amount, 2)} ${r.currency}` : '') + (r.date.length === 7 ? ' · ' + T('onlyMonth', fdate(r.date)) : '');
   f.date.value = r ? (r.date.length === 10 ? r.date : '') : new Date().toLocaleDateString('sv'); f.station.value = r ? r.station : ''; f.country_code.value = r ? r.country_code : 'HR';
-  f.kwh.value = r ? dec(r.kwh || '') : ''; f.eur.value = r && r.eur !== null ? dec(r.eur) : '';
+  f.kwh.value = r ? dec(r.kwh || '') : ''; f.eur.value = r && val(r) !== null ? dec(Math.round(val(r) * 100) / 100) : ''; f.eur.dataset.old = f.eur.value;
   $('#editErr').textContent = ''; $('#editDel').hidden = !r; $('#edit').showModal();
 }
 $('#editForm').addEventListener('submit', e => {
-  e.preventDefault(); const f = e.target, val = v => v.trim() ? Number(v.trim().replace(',', '.')) : 0;
-  const k = val(f.kwh.value), a = val(f.eur.value);
+  e.preventDefault(); const f = e.target, read = v => v.trim() ? Number(v.trim().replace(',', '.')) : 0;
+  const k = read(f.kwh.value), a = read(f.eur.value);
   if (!(k >= 0) || !(a >= 0)) { $('#editErr').textContent = T('vNum'); return; }
   if (!editing && !f.date.value) { $('#editErr').textContent = T('vDate'); return; }
-  const r = editing || { invoice: 'R-' + Date.now(), address: '', minutes: 0, currency: 'EUR', amount: a, date: '', lat: null, lon: null };
+  const r = editing || { invoice: 'R-' + Date.now(), address: '', minutes: 0, currency: cur, amount: a, eur: cur === 'EUR' ? a : null, date: '', lat: null, lon: null };
   const moved = r.station !== f.station.value.trim() || r.country_code !== f.country_code.value;
-  Object.assign(r, { date: f.date.value || r.date, station: f.station.value.trim(), country_code: f.country_code.value, kwh: k, eur: a });
-  if (r.currency === 'EUR') r.amount = a;
+  Object.assign(r, { date: f.date.value || r.date, station: f.station.value.trim(), country_code: f.country_code.value, kwh: k });
+  if (f.eur.value !== f.eur.dataset.old || !editing) {
+    const rate = rateOf(r.date), inEur = cur === 'EUR' ? a : rate ? Math.round(a / rate * 100) / 100 : r.currency === cur && r.eur !== null && r.amount ? Math.round(r.eur * a / r.amount * 100) / 100 : null;
+    if (r.currency === cur) r.amount = a;
+    if (inEur !== null || r.currency === cur) r.eur = inEur;
+  }
   if (moved) { const s = records.find(x => x !== r && x.station === r.station && x.country_code === r.country_code && x.lat !== null); r.lat = s ? s.lat : null; r.lon = s ? s.lon : null; }
   if (!editing) records.push(r);
   if (!save()) { $('#editErr').textContent = T('vStore'); return; }
-  $('#edit').close(); render(); if (r.lat === null) enrich().then(render);
+  $('#edit').close(); render(); if (r.lat === null || r.eur === null) enrich().then(render);
 });
 $('#editCancel').onclick = () => $('#edit').close();
 $('#editDel').onclick = () => { ask(T('delQ')).then(ok => { if (!ok) return; records = records.filter(r => r !== editing); save(); $('#edit').close(); render(); }); };
@@ -377,7 +417,7 @@ const ACT = {
   import: () => $('#file').click(), add: () => openEdit(null),
   json: () => download(T('fileName') + '-backup.json', JSON.stringify(records, null, 1), 'application/json'),
   csv: () => { const q = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; }, n = v => v === null ? '' : dec(v), sep = lang() === 'en' ? ',' : ';';
-    download(T('fileName') + '.csv', '\ufeff' + [[T('csvInv'), T('date'), T('station'), T('country'), 'kWh', T('csvMin'), T('csvAmt'), T('csvCur'), 'EUR'].join(sep), ...records.map(r => [q(r.invoice), q(r.date), q(sname(r)), q(cname(r)), n(r.kwh), n(r.minutes), n(r.amount), q(r.currency), n(r.eur)].join(sep))].join('\r\n'), 'text/csv'); },
+    download(T('fileName') + '.csv', '\ufeff' + [[T('csvInv'), T('date'), T('station'), T('country'), 'kWh', T('csvMin'), T('csvAmt'), T('csvCur'), 'EUR', ...(cur === 'EUR' ? [] : [cur])].join(sep), ...records.map(r => [q(r.invoice), q(r.date), q(sname(r)), q(cname(r)), n(r.kwh), n(r.minutes), n(r.amount), q(r.currency), n(r.eur), ...(cur === 'EUR' ? [] : [n(val(r) === null ? null : Math.round(val(r) * 100) / 100)])].join(sep))].join('\r\n'), 'text/csv'); },
   fit: () => fit(), full: toggleFull, rates: openRates,
   wipe: () => ask(T('wipeQ', records.length)).then(ok => { if (!ok) return; if (kept) { demoOff(); return; } records = []; save(); $('#importResult').hidden = true; showResult = null; render(); }),
   guide: openGuide, demo: demoOn, demoOff
@@ -401,7 +441,11 @@ if (!LANGS.includes(ui.lang)) { const n = (navigator.language || '').slice(0, 2)
 // Poveznice: ?lang=de odabire jezik, #upute otvara upute, #primjer otvara primjer.
 const wanted = new URLSearchParams(location.search).get('lang');
 if (LANGS.includes(wanted)) ui.lang = wanted;
+const REGION = { US: 'USD', GB: 'GBP', CH: 'CHF', JP: 'JPY', CA: 'CAD', AU: 'AUD', CN: 'CNY', CZ: 'CZK', PL: 'PLN', HU: 'HUF', RO: 'RON', SE: 'SEK', NO: 'NOK', DK: 'DKK', IS: 'ISK', TR: 'TRY', IL: 'ILS', KR: 'KRW', TW: 'TWD', HK: 'HKD', SG: 'SGD', TH: 'THB', NZ: 'NZD', MX: 'MXN', AE: 'AED' };
+if (!CURS.includes(ui.cur)) ui.cur = records.length ? 'EUR' : REGION[(navigator.language || '').split('-').at(-1)] || 'EUR';
 setLang(ui.lang); applyLang();
+if (!missingDays(ui.cur).length) useCur(ui.cur); else { fxBusy = true; loadRates(ui.cur).then(() => useCur(ui.cur)).catch(() => { $('#curNote').textContent = T('curFail'); $('#curNote').hidden = false; }).finally(() => { fxBusy = false; render(); }); }
+$('#cur').onchange = e => setCur(e.target.value);
 if (window.top !== window) { $('#framed').hidden = false; $('#ownTab').href = location.origin + location.pathname + '?lang=' + ui.lang; }
 if (location.hash === '#primjer') demoOn(); else render();
 if (location.hash === '#upute') openGuide();

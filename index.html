@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <div class="app">
@@ -22,12 +22,14 @@
       <button data-act="import" data-a="loadJson" aria-label="Učitaj kopiju JSON">⭱ JSON</button>
       <button class="danger" data-act="wipe" data-t="clear">🗑️ Očisti</button>
       <select id="lang" data-a="language" aria-label="Jezik"><option value="hr">🌐 Hrvatski</option><option value="de">🌐 Deutsch</option><option value="en">🌐 English</option></select>
+      <select id="cur" data-a="currency" aria-label="Valuta prikaza"></select>
       <button data-act="guide" data-t="guideBtn">❓ Upute</button>
       <a class="kofi" href="https://ko-fi.com/coffeencannons" target="_blank" rel="noopener" data-t="kofi">☕ Časti me kavom</a>
     </div>
   </header>
   <div id="framed" class="panel" hidden><p data-t="framed"></p><a class="linkbtn" id="ownTab" href="./" target="_blank" rel="noopener" data-t="ownTab"></a></div>
   <div id="demoBar" class="panel" hidden><p data-t="demoOn"></p><button data-act="demoOff" data-t="demoOff"></button></div>
+  <div id="curNote" class="panel" aria-live="polite" hidden></div>
   <div id="empty" class="panel" hidden><p data-t="empty"></p><div class="btns"><button data-act="demo" data-t="demo"></button><button data-act="guide" data-t="guideBtn"></button></div></div>
   <div id="importResult" class="panel" aria-live="polite" hidden></div>
   <section class="kpis" id="kpis"></section>
@@ -61,7 +63,7 @@
   <label><span data-t="station">Punionica</span><input name="station" required list="stations"><datalist id="stations"></datalist></label>
   <label><span data-t="country">Država</span><select name="country_code"></select></label>
   <div class="two"><label><span data-t="energyK">Energija (kWh)</span><input name="kwh" type="text" inputmode="decimal"></label>
-  <label><span data-t="amountE">Iznos (€)</span><input name="eur" type="text" inputmode="decimal" required></label></div>
+  <label><span id="amountL">Iznos (€)</span><input name="eur" type="text" inputmode="decimal" required></label></div>
   <p id="editErr" class="err" role="alert"></p>
   <div class="row"><button type="button" class="danger" id="editDel" data-t="del">Obriši</button><span></span>
   <button type="button" id="editCancel" data-t="cancel">Odustani</button><button type="submit" class="primary" data-t="save">Spremi</button></div>
@@ -71,6 +73,6 @@
 <dialog id="rates"><form method="dialog" id="ratesForm"><h2 data-t="rates">Tečajevi</h2><div id="ratesBody"></div><p id="ratesErr" class="err" role="alert"></p>
 <div class="row"><button type="button" id="ratesAuto" data-t="resetEcb">Vrati ECB</button><span></span><button type="button" id="ratesCancel" data-t="close">Zatvori</button><button type="submit" class="primary" data-t="save">Spremi</button></div></form></dialog>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
-<script type="module" src="app.js?v=11"></script>
+<script type="module" src="app.js?v=12"></script>
 </body>
 </html>

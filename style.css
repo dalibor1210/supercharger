@@ -48,3 +48,4 @@ dialog label { display: block; margin: 10px 0; color: var(--muted); font-size: .
 #empty p, #framed p, #demoBar p { margin: 0 0 10px; } #askText { margin: 0; }
 .linkbtn { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 600; text-decoration: none; }
 footer { color: var(--muted); font-size: .8rem; text-align: center; padding: 4px 16px 20px; }
+#cur { width: auto; }
