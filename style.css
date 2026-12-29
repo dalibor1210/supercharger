@@ -42,3 +42,9 @@ dialog label { display: block; margin: 10px 0; color: var(--muted); font-size: .
 #mapWrap.full #fullBtn { top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); }
 .noscroll, .noscroll body { overflow: hidden; }
 .kofi { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; border-radius: 12px; border: 1px solid #ffd27a; background: #ffc34d; color: #2b1a00; font-size: .95rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
+#guide { width: min(640px, calc(100vw - 20px)); max-height: 88dvh; overflow: auto; padding: 0 18px 18px; }
+.ghead { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; background: var(--panel); padding: 12px 0; } .ghead h2 { font-size: 1.25rem; }
+#guide h3 { margin: 18px 0 4px; font-size: 1rem; color: var(--cyan); } #guide ul { margin: 0; padding-left: 20px; } #guide li { margin: 6px 0; }
+#empty p, #framed p, #demoBar p { margin: 0 0 10px; } #askText { margin: 0; }
+.linkbtn { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 600; text-decoration: none; }
+footer { color: var(--muted); font-size: .8rem; text-align: center; padding: 4px 16px 20px; }

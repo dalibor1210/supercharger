@@ -1,5 +1,6 @@
 import { parseInvoice, toLines, COUNTRIES } from './parser.js';
 import { T, LANGS, lang, setLang, known, country, fdate, fyear, num, eur, kwh, dec } from './i18n.js';
+import { GUIDE } from './guide.js';
 
 const KEY = 'punjenja-podaci-v1', UIKEY = 'punjenja-prikaz';
 const $ = s => document.querySelector(s);
@@ -16,7 +17,7 @@ const sname = r => r.station === UNKNOWN ? T('unknownSt') : r.station;
 const pkwh = n => lang() === 'en' ? `€${num(n, 2)}/kWh` : `${num(n, 2)} €/kWh`;
 const errText = e => known(e.message) ? T(e.message) : e.message;
 
-let records = [], map, busy = false, tab = 'map', editing = null, showResult = null, saveOk = true;
+let records = [], map, busy = false, tab = 'map', editing = null, showResult = null, saveOk = true, kept = null; // kept: pravi podaci dok je otvoren primjer
 try { records = (JSON.parse(localStorage.getItem(KEY)) || []).map(clean).filter(Boolean); } catch { records = []; }
 
 function clean(r) {
@@ -28,6 +29,7 @@ function clean(r) {
     amount: n(r.amount) ?? n(r.eur) ?? 0, currency: String(r.currency || 'EUR'), eur: n(r.eur) };
 }
 function save() {
+  if (kept) return true;
   try { localStorage.setItem(KEY, JSON.stringify(records)); saveOk = true; } catch { saveOk = false; }
   return saveOk;
 }
@@ -160,6 +162,7 @@ function applyLang() {
   document.querySelectorAll('[data-t]').forEach(e => { e.textContent = T(e.dataset.t); });
   document.querySelectorAll('[data-a]').forEach(e => e.setAttribute('aria-label', T(e.dataset.a)));
   document.querySelectorAll('[data-p]').forEach(e => { e.placeholder = T(e.dataset.p); });
+  if ($('#guide').open) fillGuide();
   labelFull(); if (showResult) showResult();
 }
 
@@ -178,7 +181,7 @@ function renderMap(rs, refit = true) {
 
 function render() {
   const rs = (fillFilters(), filtered());
-  $('#empty').hidden = records.length > 0;
+  $('#empty').hidden = records.length > 0; $('#demoBar').hidden = !kept;
   document.querySelectorAll('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== tab; });
   document.querySelectorAll('[data-tab]').forEach(b => b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   renderStats(rs); renderList(rs); renderMap(rs);
@@ -199,6 +202,7 @@ async function readPdf(buf, name) {
 const loadZip = () => window.JSZip ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/jszip.min.js'; s.onload = ok; s.onerror = () => no(new Error('eZip')); document.head.append(s); });
 
 async function importFiles(files) {
+  if (kept) demoOff();
   const out = $('#importResult'); out.hidden = false;
   const found = [], errors = [];
   const say = t => { out.innerHTML = `<p>${esc(t)}</p>`; };
@@ -296,7 +300,7 @@ $('#editForm').addEventListener('submit', e => {
   $('#edit').close(); render(); if (r.lat === null) enrich().then(render);
 });
 $('#editCancel').onclick = () => $('#edit').close();
-$('#editDel').onclick = () => { if (confirm(T('delQ'))) { records = records.filter(r => r !== editing); save(); $('#edit').close(); render(); } };
+$('#editDel').onclick = () => { ask(T('delQ')).then(ok => { if (!ok) return; records = records.filter(r => r !== editing); save(); $('#edit').close(); render(); }); };
 
 function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 // ---------- tečajevi ----------
@@ -323,13 +327,44 @@ $('#ratesAuto').onclick = async () => {
   save(); render();
 };
 
+// Vlastita potvrda: ugrađeni confirm() ne radi pouzdano kad je aplikacija u okviru druge stranice.
+function ask(text) {
+  return new Promise(done => {
+    const d = $('#ask'); let yes = false; $('#askText').textContent = text;
+    $('#askYes').onclick = () => { yes = true; d.close(); }; $('#askNo').onclick = () => d.close();
+    d.onclose = () => done(yes); d.showModal();
+  });
+}
+function fillGuide() {
+  const g = GUIDE[lang()]; $('#guideTitle').textContent = g.title;
+  $('#guideBody').innerHTML = `<p>${esc(g.intro)}</p>` + g.s.map(([h, l]) => `<h3>${esc(h)}</h3><ul>${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`).join('');
+}
+function openGuide() { fillGuide(); $('#guide').showModal(); $('#guide').scrollTop = 0; }
+$('#guideX').onclick = () => $('#guide').close();
+
+// Primjer s izmišljenim punjenjima; ne sprema se i ne dira prave podatke.
+function demoOn() {
+  if (kept) return;
+  const P = [['Zagreb', 'HR', 45.79, 16.07, 9], ['Rijeka', 'HR', 45.34, 14.41, 5], ['Zadar', 'HR', 44.12, 15.27, 4], ['Osijek', 'HR', 45.55, 18.69, 2], ['Ljubljana', 'SI', 46.06, 14.51, 6], ['Koper', 'SI', 45.55, 13.73, 2], ['Wien', 'AT', 48.2, 16.37, 7], ['Salzburg', 'AT', 47.81, 13.04, 4], ['Klagenfurt', 'AT', 46.62, 14.31, 3], ['München', 'DE', 48.14, 11.58, 5], ['Nürnberg', 'DE', 49.45, 11.08, 2], ['Venezia', 'IT', 45.49, 12.24, 3], ['Verona', 'IT', 45.44, 10.99, 2], ['Praha', 'CZ', 50.08, 14.44, 3], ['Wrocław', 'PL', 51.11, 17.04, 2]];
+  let k = 7; const rnd = () => (k = (k * 16807) % 2147483647) / 2147483647;
+  kept = records; records = [];
+  for (const [station, country_code, lat, lon, n] of P) for (let i = 0; i < n; i++) {
+    const e = Math.round((18 + rnd() * 38) * 10) / 10, c = Math.round(e * (0.34 + rnd() * 0.16) * 100) / 100, p = x => String(x).padStart(2, '0');
+    records.push({ invoice: `DEMO-${records.length + 1}`, date: `${2024 + Math.floor(rnd() * 3)}-${p(1 + Math.floor(rnd() * 12))}-${p(1 + Math.floor(rnd() * 28))}`, country_code, station, address: '', lat, lon, kwh: e, minutes: 0, amount: c, currency: 'EUR', eur: c });
+  }
+  resetFilters(); render();
+}
+function demoOff() { if (!kept) return; records = kept; kept = null; resetFilters(); render(); }
+function resetFilters() { $('#fYear').value = ''; $('#fCountry').value = ''; $('#fText').value = ''; }
+
 const ACT = {
   import: () => $('#file').click(), add: () => openEdit(null),
   json: () => download(T('fileName') + '-backup.json', JSON.stringify(records, null, 1), 'application/json'),
   csv: () => { const q = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; }, n = v => v === null ? '' : dec(v), sep = lang() === 'en' ? ',' : ';';
     download(T('fileName') + '.csv', '\ufeff' + [[T('csvInv'), T('date'), T('station'), T('country'), 'kWh', T('csvMin'), T('csvAmt'), T('csvCur'), 'EUR'].join(sep), ...records.map(r => [q(r.invoice), q(r.date), q(sname(r)), q(cname(r)), n(r.kwh), n(r.minutes), n(r.amount), q(r.currency), n(r.eur)].join(sep))].join('\r\n'), 'text/csv'); },
   fit: () => fit(), full: toggleFull, rates: openRates,
-  wipe: () => { if (confirm(T('wipeQ', records.length))) { records = []; save(); $('#importResult').hidden = true; showResult = null; render(); } }
+  wipe: () => ask(T('wipeQ', records.length)).then(ok => { if (!ok) return; if (kept) { demoOff(); return; } records = []; save(); $('#importResult').hidden = true; showResult = null; render(); }),
+  guide: openGuide, demo: demoOn, demoOff
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
@@ -347,7 +382,12 @@ $('#base').onchange = e => { ui.base = e.target.value; saveUi(); if (map) setBas
 $('#lang').onchange = e => { ui.lang = e.target.value; saveUi(); setLang(ui.lang); applyLang(); fillFilters(); const rs = filtered(); renderStats(rs); renderList(rs); renderMap(rs, false); };
 // Prvi put prema jeziku uređaja; tko već ima podatke, ostaje na hrvatskom dok ne odabere drugo.
 if (!LANGS.includes(ui.lang)) { const n = (navigator.language || '').slice(0, 2); ui.lang = records.length || ['hr', 'bs', 'sr', 'sl'].includes(n) ? 'hr' : n === 'de' ? 'de' : 'en'; }
+// Poveznice: ?lang=de odabire jezik, #upute otvara upute, #primjer otvara primjer.
+const wanted = new URLSearchParams(location.search).get('lang');
+if (LANGS.includes(wanted)) ui.lang = wanted;
 setLang(ui.lang); applyLang();
-render();
+if (window.top !== window) { $('#framed').hidden = false; $('#ownTab').href = location.origin + location.pathname + '?lang=' + ui.lang; }
+if (location.hash === '#primjer') demoOn(); else render();
+if (location.hash === '#upute') openGuide();
 enrich();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
