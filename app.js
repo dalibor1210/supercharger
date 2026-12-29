@@ -1,6 +1,7 @@
-import { parseInvoice, toLines, COUNTRIES } from './parser.js?v=9';
-import { T, LANGS, lang, setLang, known, country, fdate, fyear, num, eur, kwh, dec } from './i18n.js?v=9';
-import { GUIDE } from './guide.js?v=9';
+import { parseInvoice, toLines } from './parser.js?v=10';
+import { CODES, NUM } from './countries.js?v=10';
+import { T, LANGS, lang, setLang, known, country, fdate, fyear, num, eur, kwh, dec } from './i18n.js?v=10';
+import { GUIDE } from './guide.js?v=10';
 
 const KEY = 'punjenja-podaci-v1', UIKEY = 'punjenja-prikaz';
 const $ = s => document.querySelector(s);
@@ -75,7 +76,6 @@ function renderList(rs) {
 }
 
 // ---------- karta ----------
-const ISO = { HR: 191, SI: 705, AT: 40, DE: 276, IT: 380, CZ: 203, PL: 616, HU: 348, SK: 703, CH: 756, FR: 250, NL: 528, BE: 56, LU: 442, RS: 688, BA: 70, ME: 499, RO: 642, BG: 100, GR: 300, ES: 724, PT: 620, DK: 208, SE: 752, NO: 578, FI: 246, IE: 372, GB: 826, LT: 440, LV: 428, EE: 233, LI: 438, TR: 792, US: 840, CA: 124 };
 const LABEL = { HR: [45.6, 17.3], SI: [46.05, 14.7], AT: [47.35, 13.3], DE: [50.6, 10.2], IT: [42.6, 13.2], CZ: [49.85, 15.1], PL: [52, 19.3], HU: [47.1, 19.4], SK: [48.7, 19.5], CH: [46.8, 8.2], FR: [46.8, 2.5] };
 const bases = {}, layers = {}, shapes = {};
 let baseNow, shapesAsked = false, pins = [];
@@ -86,8 +86,8 @@ function decode(topo) {
   const arcs = topo.arcs.map(a => { let x = 0, y = 0; return a.map(p => { x += p[0]; y += p[1]; return [y * sy + ty, x * sx + tx]; }); });
   const ring = ids => ids.flatMap((i, k) => { const a = i < 0 ? [...arcs[~i]].reverse() : arcs[i]; return k ? a.slice(1) : a; });
   for (const g of topo.objects.countries.geometries) {
-    const c = Object.keys(ISO).find(k => ISO[k] === Number(g.id));
-    if (c && g.arcs) shapes[c] = (g.type === 'Polygon' ? [g.arcs] : g.arcs).map(p => p.map(ring));
+    const c = NUM[Number(g.id)];
+    if (c && g.arcs) shapes[c] = [...(shapes[c] || []), ...(g.type === 'Polygon' ? [g.arcs] : g.arcs).map(p => p.map(ring))];
   }
 }
 function loadShapes() {
@@ -110,6 +110,16 @@ function setBase() {
   if (baseNow) map.removeLayer(baseNow);
   baseNow = bases[ui.base].addTo(map); $('#base').value = ui.base;
 }
+// Sredina najvećeg dijela države, za natpis.
+function center(c) {
+  let best = null, area = 0;
+  for (const [r] of Object.hasOwn(shapes, c) ? shapes[c] : []) {
+    let a = Infinity, b = -Infinity, d = Infinity, e = -Infinity;
+    for (const [y, x] of r) { a = Math.min(a, y); b = Math.max(b, y); d = Math.min(d, x); e = Math.max(e, x); }
+    if ((b - a) * (e - d) > area) { area = (b - a) * (e - d); best = [(a + b) / 2, (d + e) / 2]; }
+  }
+  return best;
+}
 function drawCountries(rs) {
   if (!map) return;
   layers.shape.clearLayers(); layers.label.clearLayers();
@@ -117,7 +127,7 @@ function drawCountries(rs) {
   loadShapes();
   for (const [c, g] of group(rs, r => r.country_code)) {
     if (Object.hasOwn(shapes, c)) L.polygon(shapes[c], { color: color(c), weight: 2, fillColor: color(c), fillOpacity: .16, interactive: false }).addTo(layers.shape);
-    const at = LABEL[c] || (g.find(r => r.lat !== null) && [g.find(r => r.lat !== null).lat, g.find(r => r.lat !== null).lon]);
+    const at = LABEL[c] || center(c) || (g.find(r => r.lat !== null) && [g.find(r => r.lat !== null).lat, g.find(r => r.lat !== null).lon]);
     if (at && map.getZoom() < 8) L.marker(at, { interactive: false, keyboard: false, zIndexOffset: -5000, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="clabel" style="border-color:${color(c)}">${flag(c)} ${esc(cname(g[0]))} <i style="background:${color(c)}">${g.length}</i></div>` }) }).addTo(layers.label);
   }
 }
@@ -254,6 +264,8 @@ async function enrich() {
     for (const r of fx) {
       let rate;
       try { rate = (await get(`https://api.frankfurter.dev/v1/${r.date}?base=EUR&symbols=${encodeURIComponent(r.currency)}`)).rates[r.currency]; } catch { /* slijedi pričuva */ }
+      // ECB nema sve valute; druga verzija istog servisa ima i ostale (npr. AED, TWD).
+      if (!(rate > 0)) try { rate = (await get(`https://api.frankfurter.dev/v2/rates?date=${r.date}&base=EUR&quotes=${encodeURIComponent(r.currency)}`))[0].rate; } catch { /* slijedi pričuva */ }
       if (!(rate > 0) && r.date.startsWith('2026-12')) rate = RATES[r.currency];
       if (rate > 0) r.eur = Math.round(r.amount / rate * 100) / 100;
     }
@@ -262,10 +274,13 @@ async function enrich() {
     let failed = 0;
     for (const g of group(todo, r => r.station + '|' + r.country_code).values()) {
       try {
-        let h = await find(g[0].station, g[0].country_code);
+        // „Tokyo, Japan - Odaiba“ → „Tokyo, Japan“; bez toga sam naziv punionice.
+        const full = (g[0].address.split(' | ')[0].match(/^[^,\d]+, [^,\d]+/) || [g[0].station])[0].split(' - ')[0].trim();
+        let h = await find(full, g[0].country_code);
         // Ako naziv nije mjesto, pokušaj s poštom iz adrese.
-        const post = (g[0].address.match(/\b\d{4,5} [^|,]+/) || [])[0];
-        if (!h && post) { await pause(); h = await find(post.replace(/ [A-Z]{2}$/, ''), g[0].country_code); }
+        const post = (g[0].address.match(/(?:^|\| )((?=[^|]*\d)[A-Z0-9][A-Z0-9 -]{2,9} [^|]+)$/) || [])[1];
+        if (!h && post) { await pause(); h = await find(post.replace(/[ ,]+[A-Z]{2}$/, ''), g[0].country_code); }
+        if (!h) { await pause(); h = await find(`${g[0].station}, ${country(g[0].country_code, 'en')}`); }
         if (h) { for (const r of g) { r.lat = +(+h.lat).toFixed(3); r.lon = +(+h.lon).toFixed(3); } save(); renderMap(filtered(), false); }
         failed = 0;
       } catch { if (++failed === 3) break; }
@@ -277,7 +292,7 @@ async function enrich() {
 // ---------- ispravak i ručni unos ----------
 function openEdit(id) {
   editing = records.find(r => r.invoice === id) || null; const f = $('#editForm'), r = editing;
-  f.country_code.innerHTML = Object.keys(COUNTRIES).map(k => [k, country(k)]).sort((a, b) => a[1].localeCompare(b[1], lang())).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
+  f.country_code.innerHTML = [...new Set(records.map(r => r.country_code).filter(c => CODES.includes(c)))].concat('').map(k => [k, k ? country(k) : '──────────']).sort((a, b) => !a[0] - !b[0] || a[1].localeCompare(b[1], lang())).concat(CODES.map(k => [k, country(k)]).sort((a, b) => a[1].localeCompare(b[1], lang()))).map(([k, v]) => `<option value="${k}"${k ? '' : ' disabled'}>${esc(v)}</option>`).join('');
   $('#stations').innerHTML = [...new Set(records.map(x => x.station))].map(s => `<option value="${esc(s)}">`).join('');
   $('#editTitle').textContent = T(r ? 'editT' : 'newT');
   $('#editInfo').textContent = !r ? '' : T('invoiceN', r.invoice) + (r.currency !== 'EUR' ? ` · ${num(r.amount, 2)} ${r.currency}` : '') + (r.date.length === 7 ? ' · ' + T('onlyMonth', fdate(r.date)) : '');

@@ -1,9 +1,9 @@
 // Prvo mreža, a bez mreže spremljena kopija. Briše samo vlastite stare kopije,
 // jer na istoj github.io adresi žive i druge aplikacije.
-// Kod svake objave povećaj broj ovdje i ?v= u index.html, app.js i i18n.js (sve isti broj).
+// Kod svake objave povećaj broj ovdje i ?v= u index.html i svim .js datotekama (sve isti broj).
 const PREFIX = 'punjenja-';
-const CACHE = PREFIX + 'v9';
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'parser.js', 'i18n.js', 'guide.js', 'manifest.json', 'icon-192.png'];
+const CACHE = PREFIX + 'v10';
+const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'parser.js', 'i18n.js', 'guide.js', 'countries.js', 'manifest.json', 'icon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
   .then(k => Promise.all(k.filter(n => n.startsWith(PREFIX) && n !== CACHE).map(n => caches.delete(n))))

@@ -1,5 +1,5 @@
 // Tekstovi na tri jezika: [hrvatski, njemački, engleski]
-import { COUNTRIES } from './parser.js?v=9';
+import { isCountry } from './countries.js?v=10';
 export const LANGS = ['hr', 'de', 'en'];
 const D = {
   title: ['Supercharger Statistika & Karta', 'Supercharger Statistik & Karte', 'Supercharger Stats & Map'],
@@ -56,9 +56,11 @@ export const known = k => Object.hasOwn(D, k);
 
 const names = {};
 export function country(c, l = lang()) {
-  if (!COUNTRIES[c] || l === 'hr') return COUNTRIES[c] || c;
-  try { return (names[l] ??= new Intl.DisplayNames([l], { type: 'region' })).of(c); } catch { return COUNTRIES[c]; }
+  if (!isCountry(c)) return c;
+  if (l === 'hr' && HR[c]) return HR[c];
+  try { return (names[l] ??= new Intl.DisplayNames([l, 'en'], { type: 'region' })).of(c); } catch { return c; }
 }
+const HR = { US: 'SAD', GB: 'Velika Britanija', AE: 'UAE' };
 const MON = [['sij', 'velj', 'ožu', 'tra', 'svi', 'lip', 'srp', 'kol', 'ruj', 'lis', 'stu', 'pro'], ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.'], ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']];
 // Datum može biti potpun (2026-04-07) ili samo mjesec (2026-11).
 export function fdate(d) {
