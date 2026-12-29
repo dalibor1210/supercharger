@@ -14,54 +14,55 @@
 <body>
 <div class="app">
   <header class="panel">
-    <div class="brand"><span class="logo" aria-hidden="true">⚡</span><div><h1>Supercharger Statistika &amp; Karta</h1><p>Lokalna analiza Tesla PDF/ZIP računa</p></div></div>
+    <div class="brand"><span class="logo" aria-hidden="true">⚡</span><div><h1 data-t="title">Supercharger Statistika &amp; Karta</h1><p data-t="subtitle">Lokalna analiza Tesla PDF/ZIP računa</p></div></div>
     <div class="btns">
-      <button class="primary" data-act="import">📂 Dodaj račune</button>
-      <button data-act="rates">💱 Tečajevi</button>
-      <button data-act="json" aria-label="Spremi kopiju JSON">⭳ JSON</button>
-      <button data-act="import" aria-label="Učitaj kopiju JSON">⭱ JSON</button>
-      <button class="danger" data-act="wipe">🗑️ Očisti</button>
+      <button class="primary" data-act="import" data-t="addInv">📂 Dodaj račune</button>
+      <button data-act="rates" data-t="ratesBtn">💱 Tečajevi</button>
+      <button data-act="json" data-a="saveJson" aria-label="Spremi kopiju JSON">⭳ JSON</button>
+      <button data-act="import" data-a="loadJson" aria-label="Učitaj kopiju JSON">⭱ JSON</button>
+      <button class="danger" data-act="wipe" data-t="clear">🗑️ Očisti</button>
+      <select id="lang" data-a="language" aria-label="Jezik"><option value="hr">🌐 Hrvatski</option><option value="de">🌐 Deutsch</option><option value="en">🌐 English</option></select>
     </div>
   </header>
-  <div id="empty" class="panel" hidden>Dodirni <b>Dodaj račune</b> i odaberi Tesline račune (ZIP ili PDF) ili svoju kopiju (JSON). Podaci ostaju samo u ovom pregledniku.</div>
+  <div id="empty" class="panel" data-t="empty" hidden></div>
   <div id="importResult" class="panel" aria-live="polite" hidden></div>
   <section class="kpis" id="kpis"></section>
   <section class="panel filters">
-    <select id="fYear" aria-label="Godina"></select><select id="fCountry" aria-label="Država"></select>
-    <input id="fText" type="search" placeholder="Pretraži punjač, račun, grad..." aria-label="Pretraži">
+    <select id="fYear" data-a="year" aria-label="Godina"></select><select id="fCountry" data-a="country" aria-label="Država"></select>
+    <input id="fText" type="search" data-p="searchPh" data-a="search" aria-label="Pretraži">
   </section>
-  <nav class="scroll tabs" id="tabs" aria-label="Prikaz">
-    <button data-tab="map">🗺️ Karta</button><button data-tab="countries">🏁 Po državama</button><button data-tab="stations">⚡ Po punjačima</button><button data-tab="years">📅 Po godinama</button><button data-tab="list">🧾 Računi</button>
+  <nav class="scroll tabs" id="tabs" data-a="viewNav" aria-label="Prikaz">
+    <button data-tab="map" data-t="tabMap">🗺️ Karta</button><button data-tab="countries" data-t="tabCountries">🏁 Po državama</button><button data-tab="stations" data-t="tabStations">⚡ Po punjačima</button><button data-tab="years" data-t="tabYears">📅 Po godinama</button><button data-tab="list" data-t="tabList">🧾 Računi</button>
   </nav>
 
   <section data-pane="map">
     <div class="scroll chips" id="chips"></div>
     <div class="panel btns">
-      <button class="t-red" data-layer="countries">🌍 Države</button><button class="t-blue" data-layer="stations">⚡ Punjači</button><button class="t-green" data-layer="cluster">🧲 Grupiraj</button><button data-act="fit">⤢ Prikaži sve</button>
-      <select id="base" aria-label="Vrsta karte"><option value="dark">Tamna karta (OSM)</option><option value="osm">Standardna (OSM)</option><option value="sat">Satelitska</option></select>
+      <button class="t-red" data-layer="countries" data-t="layCountries">🌍 Države</button><button class="t-blue" data-layer="stations" data-t="layStations">⚡ Punjači</button><button class="t-green" data-layer="cluster" data-t="layCluster">🧲 Grupiraj</button><button data-act="fit" data-t="showAll">⤢ Prikaži sve</button>
+      <select id="base" data-a="mapType" aria-label="Vrsta karte"><option value="dark" data-t="mapDark">Tamna karta (OSM)</option><option value="osm" data-t="mapStd">Standardna (OSM)</option><option value="sat" data-t="mapSat">Satelitska</option></select>
     </div>
-    <div class="mapgrid"><div><div id="map"></div><p id="mapNote" class="note"></p></div>
-    <div class="panel side"><div class="sidehead"><b>Punjači na karti</b><span id="sideCount"></span></div><div id="side"></div></div></div>
+    <div class="mapgrid"><div><div id="mapWrap"><div id="map"></div><button id="fullBtn" type="button" data-act="full">⛶</button></div><p id="mapNote" class="note"></p></div>
+    <div class="panel side"><div class="sidehead"><b data-t="sideTitle">Punjači na karti</b><span id="sideCount"></span></div><div id="side"></div></div></div>
   </section>
   <section data-pane="countries" class="panel"><div id="p-countries"></div></section>
   <section data-pane="stations" class="panel"><div id="p-stations"></div></section>
   <section data-pane="years" class="panel"><div id="p-years"></div></section>
-  <section data-pane="list" class="panel"><div class="btns"><button data-act="add">➕ Upiši ručno</button><button data-act="csv">Izvoz za Excel</button></div><div id="v-list"></div></section>
+  <section data-pane="list" class="panel"><div class="btns"><button data-act="add" data-t="addManual">➕ Upiši ručno</button><button data-act="csv" data-t="excel">Izvoz za Excel</button></div><div id="v-list"></div></section>
 </div>
 <input type="file" id="file" multiple accept=".json,.zip,.pdf,application/json,application/zip,application/pdf" hidden>
 <dialog id="edit"><form method="dialog" id="editForm">
   <h2 id="editTitle"></h2><p id="editInfo" class="note"></p>
-  <label>Datum<input name="date" type="date"></label>
-  <label>Punionica<input name="station" required list="stations"><datalist id="stations"></datalist></label>
-  <label>Država<select name="country_code"></select></label>
-  <div class="two"><label>Energija (kWh)<input name="kwh" type="text" inputmode="decimal"></label>
-  <label>Iznos (€)<input name="eur" type="text" inputmode="decimal" required></label></div>
+  <label><span data-t="date">Datum</span><input name="date" type="date"></label>
+  <label><span data-t="station">Punionica</span><input name="station" required list="stations"><datalist id="stations"></datalist></label>
+  <label><span data-t="country">Država</span><select name="country_code"></select></label>
+  <div class="two"><label><span data-t="energyK">Energija (kWh)</span><input name="kwh" type="text" inputmode="decimal"></label>
+  <label><span data-t="amountE">Iznos (€)</span><input name="eur" type="text" inputmode="decimal" required></label></div>
   <p id="editErr" class="err" role="alert"></p>
-  <div class="row"><button type="button" class="danger" id="editDel">Obriši</button><span></span>
-  <button type="button" id="editCancel">Odustani</button><button type="submit" class="primary">Spremi</button></div>
+  <div class="row"><button type="button" class="danger" id="editDel" data-t="del">Obriši</button><span></span>
+  <button type="button" id="editCancel" data-t="cancel">Odustani</button><button type="submit" class="primary" data-t="save">Spremi</button></div>
 </form></dialog>
-<dialog id="rates"><form method="dialog" id="ratesForm"><h2>Tečajevi</h2><div id="ratesBody"></div><p id="ratesErr" class="err" role="alert"></p>
-<div class="row"><button type="button" id="ratesAuto">Vrati ECB</button><span></span><button type="button" id="ratesCancel">Zatvori</button><button type="submit" class="primary">Spremi</button></div></form></dialog>
+<dialog id="rates"><form method="dialog" id="ratesForm"><h2 data-t="rates">Tečajevi</h2><div id="ratesBody"></div><p id="ratesErr" class="err" role="alert"></p>
+<div class="row"><button type="button" id="ratesAuto" data-t="resetEcb">Vrati ECB</button><span></span><button type="button" id="ratesCancel" data-t="close">Zatvori</button><button type="submit" class="primary" data-t="save">Spremi</button></div></form></dialog>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 <script type="module" src="app.js"></script>
 </body>

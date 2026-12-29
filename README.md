@@ -3,7 +3,8 @@
 Aplikacija za mobitel i računalo: trošak, energija i karta Supercharger punjenja.
 
 - pregled po godinama, državama i punjačima
-- karta s tri podloge: standardna, satelitska i tamna
+- karta s tri podloge (standardna, satelitska i tamna), i preko cijelog ekrana
+- hrvatski, njemački i engleski
 - uvoz Teslinih računa (ZIP ili PDF) i datoteke JSON, ručni unos i ispravci
 - izvoz u JSON (sigurnosna kopija) i CSV (Excel)
 

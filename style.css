@@ -36,3 +36,8 @@ button { font-weight: 600; cursor: pointer; white-space: nowrap; } .primary { ba
 dialog { width: min(440px, calc(100vw - 24px)); background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 14px; padding: 18px; } dialog::backdrop { background: #000b; } dialog h2 { margin: 0; font-size: 1.1rem; }
 dialog label { display: block; margin: 10px 0; color: var(--muted); font-size: .88rem; } dialog input, dialog select { display: block; width: 100%; min-width: 0; margin-top: 4px; font-size: 1rem; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .row { display: flex; gap: 8px; margin-top: 14px; } .row span { flex: 1; } .row button { padding: 8px 11px; }
+#mapWrap { position: relative; } #lang { width: auto; }
+#fullBtn { position: absolute; top: 10px; right: 10px; z-index: 2; width: 46px; height: 46px; padding: 0; font-size: 1.35rem; line-height: 1; box-shadow: 0 1px 6px #000a; }
+#mapWrap.full { position: fixed; inset: 0; z-index: 50; background: var(--bg); } #mapWrap.full #map { height: 100%; border: 0; border-radius: 0; }
+#mapWrap.full #fullBtn { top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); }
+.noscroll, .noscroll body { overflow: hidden; }

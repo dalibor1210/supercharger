@@ -53,21 +53,21 @@ function findStation(lines) {
 export function parseInvoice(lines, fileName) {
   const text = lines.map(l => l.text).join('\n');
   const invoice = (fileName.match(/\d{4}P\d{10}/) || text.match(/\d{4}P\d{10}/) || [])[0];
-  if (!invoice) throw new Error('nema broja računa');
+  if (!invoice) throw new Error('eInvoice');
   const date = findDate(text);
-  if (!date) throw new Error('datum nije pronađen');
+  if (!date) throw new Error('eDate');
 
   const total = text.match(/(?:Gesamtbetrag|Celková cena)\s*\(([A-Z]{3})\)\s+([\d.,]+)\s*$/m);
-  if (!total) throw new Error('iznos nije pronađen');
+  if (!total) throw new Error('eAmount');
   const num = s => Number(/,\d{1,2}$/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, ''));
   const amount = num(total[2]), currency = total[1];
 
   const minutes = [...text.matchAll(/Stufe.*?(\d+) min\b/g)].reduce((s, m) => s + Number(m[1]), 0);
   let k = [...text.matchAll(/(?:^|\s)(\d+(?:\.\d+)?) kWh/gm)].map(m => Number(m[1]));
   if (!k.length) k = [...text.matchAll(/(?:^|\s{2,})(\d+\.\d{4})(?=\s{2,}|$)/gm)].map(m => Number(m[1]));
-  if (!k.length && !minutes) throw new Error('kWh nije pronađen');
-  if (k.length > 1) throw new Error('više vrijednosti kWh');
-  if (!Number.isFinite(amount)) throw new Error('iznos nije čitljiv');
+  if (!k.length && !minutes) throw new Error('eKwh');
+  if (k.length > 1) throw new Error('eKwhMany');
+  if (!Number.isFinite(amount)) throw new Error('eAmount');
 
   const st = findStation(lines);
   const address = st.join(' | ');
