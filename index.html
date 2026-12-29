@@ -7,11 +7,13 @@
 <meta name="description" content="Tesla Supercharger: statistika i karta punjenja / Statistik und Karte / stats and map. Unofficial.">
 <title>Supercharger Statistika &amp; Karta</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png?v=13"><link rel="apple-touch-icon" href="icon-192.png?v=13">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
+<link rel="preload" as="image" href="splash.jpg" media="(orientation:portrait)"><link rel="preload" as="image" href="splash-w.jpg" media="(orientation:landscape)">
 </head>
 <body>
+<div id="splash" onclick="this.remove()" onanimationend="if(event.target===this)this.remove()"><div class="stitle">Supercharger<small>Stats &amp; Map</small></div><p data-t="legal"></p></div>
 <div class="app">
   <header class="panel">
     <div class="brand"><span class="logo" aria-hidden="true">⚡</span><div><h1 data-t="title">Supercharger Statistika &amp; Karta</h1><p data-t="subtitle">Lokalna analiza Tesla PDF/ZIP računa</p></div></div>
@@ -73,6 +75,6 @@
 <dialog id="rates"><form method="dialog" id="ratesForm"><h2 data-t="rates">Tečajevi</h2><div id="ratesBody"></div><p id="ratesErr" class="err" role="alert"></p>
 <div class="row"><button type="button" id="ratesAuto" data-t="resetEcb">Vrati ECB</button><span></span><button type="button" id="ratesCancel" data-t="close">Zatvori</button><button type="submit" class="primary" data-t="save">Spremi</button></div></form></dialog>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
-<script type="module" src="app.js?v=12"></script>
+<script type="module" src="app.js?v=13"></script>
 </body>
 </html>

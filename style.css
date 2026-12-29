@@ -49,3 +49,13 @@ dialog label { display: block; margin: 10px 0; color: var(--muted); font-size: .
 .linkbtn { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 600; text-decoration: none; }
 footer { color: var(--muted); font-size: .8rem; text-align: center; padding: 4px 16px 20px; }
 #cur { width: auto; }
+/* početni zaslon: nestaje sam (CSS), dodir ga preskače */
+#splash{position:fixed;inset:0;z-index:99999;background:#1c2140 url(splash.jpg) center bottom/cover no-repeat;color:#fff;text-align:center;cursor:pointer;animation:splashOut .5s ease 2.1s forwards}
+#splash .stitle{position:absolute;left:0;right:0;top:11%;font-size:min(12vw,7.5vh);font-weight:800;letter-spacing:-.03em;line-height:1.05;animation:splashIn .7s ease both}
+#splash small{display:block;font-size:.58em;font-weight:600;letter-spacing:-.01em;color:#ff5266;margin-top:.15em}
+#splash p{position:absolute;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));margin:0;font-size:12px;color:#d5d7e0;text-shadow:0 1px 4px #000}
+@media(orientation:landscape){#splash{background-image:url(splash-w.jpg);background-position:right center}#splash .stitle{right:51%;left:3%;top:14%;font-size:min(6.4vw,15vh)}#splash small{color:#fff}#splash p{right:auto;text-align:left}}
+@keyframes splashOut{to{opacity:0;visibility:hidden}}
+@keyframes splashIn{from{opacity:0;transform:translateY(14px)}}
+@media(prefers-reduced-motion:reduce){#splash .stitle{animation:none}}
+@media print{#splash{display:none}}

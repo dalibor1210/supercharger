@@ -1,5 +1,5 @@
 // Tekstovi na tri jezika: [hrvatski, njemački, engleski]
-import { isCountry } from './countries.js?v=12';
+import { isCountry } from './countries.js?v=13';
 export const LANGS = ['hr', 'de', 'en'];
 const D = {
   title: ['Supercharger Statistika & Karta', 'Supercharger Statistik & Karte', 'Supercharger Stats & Map'],
