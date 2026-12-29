@@ -1,5 +1,5 @@
 // Čitanje Teslinih računa. Ulaz su retci s koordinatama stupaca, izlaz jedan zapis.
-import { isCountry } from './countries.js?v=10';
+import { isCountry } from './countries.js?v=11';
 const PREFIX = { 4015: 'AT', 4037: 'SI', 4039: 'HR', 4020: 'DE', 4060: 'IT', 4033: 'PL', 4032: 'CZ', 4031: 'FR', 3000: 'US' };
 const MONTHS = { jan: 1, feb: 2, mar: 3, 'mär': 3, apr: 4, may: 5, mai: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, okt: 10, nov: 11, dec: 12, dez: 12 };
 const pad = n => String(n).padStart(2, '0');

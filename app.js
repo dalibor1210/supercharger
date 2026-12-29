@@ -1,13 +1,14 @@
-import { parseInvoice, toLines } from './parser.js?v=10';
-import { CODES, NUM } from './countries.js?v=10';
-import { T, LANGS, lang, setLang, known, country, fdate, fyear, num, eur, kwh, dec } from './i18n.js?v=10';
-import { GUIDE } from './guide.js?v=10';
+import { parseInvoice, toLines } from './parser.js?v=11';
+import { CODES, NUM } from './countries.js?v=11';
+import { T, LANGS, lang, setLang, known, country, fdate, fyear, num, eur, kwh, dec } from './i18n.js?v=11';
+import { GUIDE } from './guide.js?v=11';
 
 const KEY = 'punjenja-podaci-v1', UIKEY = 'punjenja-prikaz';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const COLORS = { HR: '#06b6d4', SI: '#10b981', AT: '#ef2b48', DE: '#f59e0b', IT: '#8b5cf6', CZ: '#ec4899', PL: '#f97316', HU: '#84cc16', SK: '#3b82f6', CH: '#f43f5e', FR: '#6366f1' };
-const color = c => COLORS[c] || '#94a3b8';
+const COLORS = { HR: '#06b6d4', SI: '#10b981', AT: '#ef2b48', DE: '#f59e0b', IT: '#8b5cf6', CZ: '#ec4899', PL: '#f97316', HU: '#84cc16', SK: '#3b82f6', CH: '#f43f5e', FR: '#6366f1', US: '#3b82f6', JP: '#e879a6', CA: '#d9462b', CN: '#eab308', AU: '#14b8a6' };
+// Ostale države: stalna boja izračunata iz kratice.
+const color = c => COLORS[c] || (/^[A-Z]{2}$/.test(c) ? `hsl(${(c.charCodeAt(0) * 47 + c.charCodeAt(1) * 101) % 360} 70% 52%)` : '#94a3b8');
 const flag = c => /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].map(x => 127397 + x.charCodeAt())) : '📍';
 const ui = { base: 'dark', countries: true, stations: true, cluster: true };
 try { Object.assign(ui, JSON.parse(localStorage.getItem(UIKEY))); } catch { /* zadane postavke */ }
