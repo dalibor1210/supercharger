@@ -9,6 +9,7 @@ const D = {
   saveJson: ['Spremi kopiju JSON', 'Sicherung als JSON speichern', 'Save JSON backup'],
   loadJson: ['Učitaj kopiju JSON', 'JSON-Sicherung laden', 'Load JSON backup'],
   clear: ['🗑️ Očisti', '🗑️ Leeren', '🗑️ Clear'],
+  kofi: ['☕ Časti me kavom', '☕ Spendier mir einen Kaffee', '☕ Buy me a coffee'],
   language: ['Jezik', 'Sprache', 'Language'],
   empty: ['Dodirni „Dodaj račune“ i odaberi Tesline račune (ZIP ili PDF) ili svoju kopiju (JSON). Podaci ostaju samo u ovom pregledniku.', 'Tippe auf „Rechnungen hinzufügen“ und wähle deine Tesla-Rechnungen (ZIP oder PDF) oder deine Sicherung (JSON). Die Daten bleiben nur in diesem Browser.', 'Tap “Add invoices” and choose your Tesla invoices (ZIP or PDF) or your backup (JSON). Your data stays in this browser only.'],
   year: ['Godina', 'Jahr', 'Year'], country: ['Država', 'Land', 'Country'], search: ['Pretraži', 'Suchen', 'Search'],
