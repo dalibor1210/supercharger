@@ -1,7 +1,7 @@
-import { parseInvoice, toLines } from './parser.js?v=14';
-import { CODES, NUM } from './countries.js?v=14';
-import { T, LANGS, lang, setLang, known, country, fdate, fyear, num, eur, kwh, dec, setMoney, symbol } from './i18n.js?v=14';
-import { GUIDE } from './guide.js?v=14';
+import { parseInvoice, toLines } from './parser.js?v=15';
+import { CODES, NUM } from './countries.js?v=15';
+import { T, LANGS, lang, setLang, known, country, fdate, fyear, num, eur, kwh, dec, setMoney, symbol } from './i18n.js?v=15';
+import { GUIDE } from './guide.js?v=15';
 
 const KEY = 'punjenja-podaci-v1', UIKEY = 'punjenja-prikaz';
 const $ = s => document.querySelector(s);
